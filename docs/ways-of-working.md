@@ -5,7 +5,7 @@ description: Layers and what may import what, the Makefile as the single interfa
 tags: [ways-of-working, conventional-commits, pull-requests, ci, documentation]
 generated:
     by: OpenCode/gpt-6.3-astra
-    at: "2026-12-28T09:22:30Z"
+    at: "2026-12-28T10:11:03Z"
 ---
 
 # Ways of Working
@@ -55,7 +55,7 @@ Python Semantic Release reads only commits affecting the distribution.
 | --- | --- | --- |
 | `feat` | minor | a new capability in `src/frankstate` |
 | `fix`, `perf`, `revert` | patch | a defect, a revert or a dependency range a consumer resolves |
-| `docs`, `refactor`, `test`, `style` | patch | anything that changes the wheel without changing behaviour |
+| `docs`, `refactor`, `test`, `style` | none | documentation, internal restructuring, tests and formatting |
 | `<type>!` or `BREAKING CHANGE:` | minor while 0.x | a contract change; becomes major when the API is declared stable |
 | `chore`, `build`, `ci` | none | tooling, reference layers, pins |
 

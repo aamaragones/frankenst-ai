@@ -5,7 +5,7 @@ description: Protect main and publish the frankstate distribution from merged pu
 tags: [release, semantic-release, pypi, github-actions, runbook]
 generated:
     by: OpenCode/gpt-6.3-astra
-    at: "2026-12-28T09:10:00Z"
+    at: "2026-12-28T10:11:03Z"
 ---
 
 # Release
@@ -47,16 +47,18 @@ Removing the former installation extras changes public metadata once. Until the
 next publication, the existing 0.3.0 artifacts on PyPI still expose those extras.
 
 Python Semantic Release uses the same filter for version selection and notes.
-Only the highest applicable increment is used:
+`impacted=true` triggers evaluation. If all eligible commits are maintenance
+changes without a version increment, `released=false` and publication is skipped.
+Otherwise the highest applicable increment wins:
 
 | Leading type | Bump during 0.x |
 | --- | --- |
 | `feat`, `!` or a `BREAKING CHANGE:` footer | minor |
-| `fix`, `perf`, `refactor`, `revert`, `docs`, `test`, `style` | patch |
-| `chore`, `build`, `ci` without a breaking change | none |
+| `fix`, `perf`, `revert` | patch |
+| `chore`, `build`, `ci`, `refactor`, `docs`, `test`, `style` without a breaking change | none |
 
-Use `!` in the title because the default squash message omits the body.
-Review the final squash title before merging. `allow_zero_version = true` and
+Use `!` in the title for breaking changes. Review the final squash title and
+body before merging, including any breaking change footer. `allow_zero_version = true` and
 `major_on_zero = false` keep the package on 0.x until a deliberate stable release.
 Run `make release-test` locally and `make release-preview` on a full `main` checkout.
 The preview sees committed history only.
