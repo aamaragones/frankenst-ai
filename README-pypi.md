@@ -17,6 +17,7 @@ The published package focuses on reusable workflow assembly contracts:
 - `WorkflowBuilder` to compile a graph from a layout class, and `to_mermaid()` to render it. Its constructor and `compile()` take LangGraph's own `StateGraph` and `StateGraph.compile` options as `**kwargs`.
 - `GraphLayout` to separate runtime dependency construction from graph declaration.
 - `SimpleNode`, `CommandNode`, `ToolGraphNode`, `SimpleEdge`, and `ConditionalEdge` to model graph structure.
+  `ToolGraphNode` uses the explicit name, then the wrapped node's name, falling back to `tools` if neither is set.
 - `StateEnhancer`, `StateEvaluator`, and `StateCommander` to keep node and routing logic aligned with LangGraph concepts.
 - `RunnableBuilder` with `PromptMixin` and `RetrieverMixin` to assemble LCEL chains inside a layout.
 - `NodeManager` and `EdgeManager` to normalize layout declarations into LangGraph registration calls.

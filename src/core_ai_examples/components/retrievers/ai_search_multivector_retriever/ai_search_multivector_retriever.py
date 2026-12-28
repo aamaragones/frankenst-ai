@@ -27,7 +27,6 @@ class AISearchMultiVectorRetriever:
 
             vector_query = VectorizedQuery(
                 vector=vector,
-                kind="vector",
                 fields="embeddings",
                 k_nearest_neighbors=k,
                 exhaustive=True,

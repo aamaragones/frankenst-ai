@@ -113,5 +113,6 @@ class ToolGraphNode(BaseNode):
     ):
         if tool_node is None:
             raise ValueError("ToolGraphNode requires a non-null 'tool_node'.")
-        super().__init__(name or tool_node.name, **kwargs)
+        node_name = name or tool_node.name
+        super().__init__("tools" if node_name is None else node_name, **kwargs)
         self.tool_node = tool_node

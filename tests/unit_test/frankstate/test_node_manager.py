@@ -14,6 +14,14 @@ from tests.support.frankstate_doubles.stub import (
 
 
 @pytest.mark.unit
+def test_tool_node_without_a_name_uses_langgraph_default_or_explicit_name() -> None:
+    tool = ToolNode([uppercase_text])
+    tool.name = None
+    assert ToolGraphNode(tool).name == "tools"
+    assert ToolGraphNode(tool, name="lookup").name == "lookup"
+
+
+@pytest.mark.unit
 def test_add_nodes_accepts_single_and_iterable_preserving_order() -> None:
     manager = NodeManager()
     first = SimpleNode(StaticMessageEnhancer("first"), name="first")

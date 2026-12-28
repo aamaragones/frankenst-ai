@@ -39,12 +39,12 @@ examples = [
     "PyYAML",
     "pydantic-settings",
     "requests",
-    "azure-functions",
+    # 1.26 requires Python <3.13 and 2.x requires >=3.13.
+    "azure-functions==1.25.0",
     "azure-keyvault-secrets",
     "azure-identity",
-    # 12.0 changed the model API (no SearchIndex.from_dict, no VectorizedQuery kind=);
-    # the AI Search demo cannot be validated against a service here, so it stays on 11.x.
-    "azure-search-documents>=11.6,<12",
+    # 12.x loads REST models from mappings and sets VectorizedQuery.kind itself.
+    "azure-search-documents>=12.1,<13",
     "azure-storage-blob",
     "langchain-azure-ai[opentelemetry]",
     # Older releases pin an exporter that imports LogData, gone from opentelemetry-sdk 1.44,
