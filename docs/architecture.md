@@ -5,7 +5,7 @@ description: Repository layers and the dependency rule, the frankstate assembly 
 tags: [architecture, frankstate, langgraph, layers, contracts]
 generated:
     by: OpenCode/gpt-6.3-astra
-    at: "2026-12-28T09:22:30Z"
+    at: "2026-12-28T14:17:07Z"
 ---
 
 # Architecture
@@ -152,6 +152,9 @@ The [PEP 735](https://peps.python.org/pep-0735/) dependency groups `examples`,
 `databricks` and `mcp` belong to the checkout. They share `uv.lock` with the SDK
 and stay out of the wheel's dependency metadata. The [install profiles](examples.md#setup)
 select one of the two incompatible MCP dependency ranges.
+
+The examples use `azure-search-documents>=12.1,<13`. The SDK accepts the index
+JSON as a mapping and supplies the vector query discriminator during serialization.
 
 ## Invariants
 

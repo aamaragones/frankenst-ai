@@ -59,13 +59,7 @@ def load_ai_search_index_definition(schema_name: str, index_name: str) -> Search
         )
 
     schema["name"] = index_name
-    index_definition = SearchIndex.from_dict(schema)
-    if index_definition is None:
-        raise ValueError(
-            f"The index schema '{schema_path}' could not be deserialized into a SearchIndex."
-        )
-
-    return index_definition
+    return SearchIndex(schema)
 
 
 def load_registered_ai_search_index_definition(
