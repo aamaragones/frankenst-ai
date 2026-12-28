@@ -26,7 +26,6 @@ class AISearchSimpleSemanticRetriever:
 
         vector_query = VectorizedQuery(
             vector=vector,
-            kind="vector",
             fields="embeddings",
             k_nearest_neighbors=self.k,
             exhaustive=True,

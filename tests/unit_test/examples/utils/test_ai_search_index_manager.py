@@ -1,10 +1,19 @@
+import json
 from typing import Any, cast
+from unittest.mock import Mock
 
 import pytest
 from azure.search.documents.indexes import SearchIndexClient
 
+from core_ai_examples.components.retrievers.ai_search_multivector_retriever.ai_search_multivector_retriever import (
+    AISearchMultiVectorRetriever,
+)
+from core_ai_examples.components.retrievers.ai_search_simple_semantic_retriever.ai_search_simple_semantic_retriever import (
+    AISearchSimpleSemanticRetriever,
+)
 from core_ai_examples.utils.rag.ai_search_schemas import (
     get_ai_search_schema_name,
+    get_ai_search_schema_path,
     list_ai_search_index_names,
     list_ai_search_schema_names,
     load_ai_search_index_definition,
@@ -15,6 +24,35 @@ from core_ai_examples.utils.rag.ai_search_unstructured_indexer import (
 )
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.mark.parametrize("schema_name", list_ai_search_schema_names())
+def test_index_preserves_rest_schema(schema_name: str) -> None:
+    schema = json.loads(
+        get_ai_search_schema_path(schema_name).read_text(encoding="utf-8")
+    )
+    index = load_ai_search_index_definition(schema_name, "runtime-index")
+    assert index.as_dict() == {**schema, "name": "runtime-index"}
+
+
+@pytest.mark.parametrize("multivector", [True, False])
+def test_vector_query_serialization(multivector: bool) -> None:
+    client, embeddings = Mock(), Mock()
+    client.search.return_value = []
+    embeddings.embed_query.return_value = [0.25, 0.75]
+    if multivector:
+        AISearchMultiVectorRetriever(client, embeddings).get_context("query", k=3)
+    else:
+        AISearchSimpleSemanticRetriever(client, embeddings, k=3).retrieve("query")
+    (query,) = client.search.call_args.kwargs["vector_queries"]
+    assert query.as_dict() == {
+        "kind": "vector",
+        "vector": [0.25, 0.75],
+        "fields": "embeddings",
+        "k": 3,
+        "exhaustive": True,
+        **({"weight": 0.5} if multivector else {}),
+    }
 
 
 class FakeMissingIndexClient:
