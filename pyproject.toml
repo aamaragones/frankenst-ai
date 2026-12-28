@@ -82,7 +82,7 @@ test = [
 ]
 release = [
     "build==1.4.2",
-    "twine==6.2.0",
+    "twine==7.0.0",
     "python-semantic-release==10.7.0",
 ]
 dev = [
