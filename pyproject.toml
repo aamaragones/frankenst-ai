@@ -71,7 +71,7 @@ mcp = [
 ]
 
 lint = [
-    "mypy==2.1.0",
+    "mypy==2.5.0",
     "ruff==0.15.13",
     "pre-commit==4.4.0",
     "types-PyYAML==6.0.12.20260518",

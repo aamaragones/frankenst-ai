@@ -5,7 +5,7 @@ description: Layers and what may import what, the Makefile as the single interfa
 tags: [ways-of-working, conventional-commits, pull-requests, ci, documentation]
 generated:
     by: OpenCode/gpt-6.3-astra
-    at: "2026-12-28T10:11:03Z"
+    at: "2026-12-28T13:38:04Z"
 ---
 
 # Ways of Working
@@ -45,6 +45,11 @@ make hooks           # install pre-commit; make pre-commit runs every hook over 
 | `pre-commit` | hygiene hooks over everything, not only the published slice |
 
 GitHub Actions also runs Gitleaks and Dependency Review on pull requests.
+
+Dependabot groups weekly minor and patch updates into one PR per ecosystem
+(`github-actions` and `uv`). Major versions get individual PRs. Security updates
+are independent of these weekly groups. Review the dependency diff and CI results
+before merging, especially when several packages share `uv.lock`.
 
 ## Conventional Commits
 
