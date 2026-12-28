@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+language: en-US
+tone_instructions: >-
+  Keep feedback concise. Explain the concrete failure and suggest the smallest
+  fix. Skip style issues already covered by Ruff.
+
+reviews:
+  profile: chill
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+  auto_approvals:
+    enabled: false
+  collapse_walkthrough: true
+  in_progress_fortune: false
+  poem: false
+  path_filters:
+    - "!uv.lock"
+  path_instructions:
+    - path: "src/frankstate/**"
+      instructions: >-
+        Check public API compatibility, LangGraph option forwarding and
+        independence from the reference application.
+    - path: "src/core_ai_examples/**"
+      instructions: >-
+        Check layer boundaries, schema compatibility and use of settings for
+        secrets. Flag changes that break either installation profile.
+    - path: ".github/**"
+      instructions: >-
+        Check workflow permissions, required checks and release conditions.
+        Verify that publishing remains restricted to approved release paths.
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - AGENTS.md
+      - docs/architecture.md
