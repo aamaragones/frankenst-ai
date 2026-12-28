@@ -5,7 +5,7 @@ description: Repository layers and the dependency rule, the frankstate assembly 
 tags: [architecture, frankstate, langgraph, layers, contracts]
 generated:
     by: OpenCode/gpt-6.3-astra
-    at: "2026-12-28T14:17:07Z"
+    at: "2026-12-28T14:29:09Z"
 ---
 
 # Architecture
@@ -118,7 +118,8 @@ is a `TypeError` at the layout line instead of a missing attribute at the first 
 Node callables are the bound `enhance`/`command`/`evaluate` methods, so LangGraph's
 injection by parameter name applies: a subclass that declares `runtime`, `config`,
 `writer` or `store` receives it. `ToolGraphNode` takes `langgraph.prebuilt.ToolNode`,
-the class's canonical home.
+the class's canonical home. If the wrapped node has no name and there is no
+explicit override, the graph uses LangGraph's default name, `tools`.
 
 ## The `kwargs` seam
 
@@ -155,6 +156,8 @@ select one of the two incompatible MCP dependency ranges.
 
 The examples use `azure-search-documents>=12.1,<13`. The SDK accepts the index
 JSON as a mapping and supplies the vector query discriminator during serialization.
+`azure-functions==1.25.0` supports all tested Python versions (3.12–3.14).
+Version 1.26 requires Python below 3.13, while 2.x requires at least 3.13.
 
 ## Invariants
 

@@ -39,7 +39,8 @@ examples = [
     "PyYAML",
     "pydantic-settings",
     "requests",
-    "azure-functions",
+    # 1.26 requires Python <3.13 and 2.x requires >=3.13.
+    "azure-functions==1.25.0",
     "azure-keyvault-secrets",
     "azure-identity",
     # 12.x loads REST models from mappings and sets VectorizedQuery.kind itself.
@@ -71,16 +72,16 @@ mcp = [
 
 lint = [
     "mypy==2.5.0",
-    "ruff==0.15.13",
-    "pre-commit==4.4.0",
+    "ruff==0.17.8",
+    "pre-commit==4.7.0",
     "types-PyYAML==6.0.12.20260518",
 ]
 test = [
-    "pytest==9.0.3",
+    "pytest==9.2.0",
     "pytest-cov==7.1.0",
 ]
 release = [
-    "build==1.4.2",
+    "build==1.6.1",
     "twine==7.0.0",
     "python-semantic-release==10.7.0",
 ]
