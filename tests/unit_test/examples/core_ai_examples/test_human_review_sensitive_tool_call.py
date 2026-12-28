@@ -9,7 +9,7 @@ from core_ai_examples.components.nodes.commands import (
 from core_ai_examples.components.tools.dominate_pokemon.dominate_pokemon_tool import (
     DominatePokemonTool,
 )
-from core_ai_examples.models.interrupt.human_review import HumanReviewDecision
+from core_ai_examples.schemas.interrupt.human_review import HumanReviewDecision
 from tests.support.core_ai_examples_doubles import tool_call
 
 pytestmark = pytest.mark.unit

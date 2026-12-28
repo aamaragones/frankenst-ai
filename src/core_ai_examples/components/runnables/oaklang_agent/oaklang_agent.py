@@ -6,8 +6,11 @@ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.runnables import Runnable
 from langchain_core.tools import BaseTool
 
+from core_ai_examples.utils.common import (
+    load_and_clean_text_file,
+    resolve_package_resource,
+)
 from frankstate.entity.runnable_builder import PromptMixin, RunnableBuilder
-from utils.common import load_and_clean_text_file, resolve_package_resource
 
 from .history_template import history_template
 

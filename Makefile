@@ -15,7 +15,7 @@ AUDIT_REQUIREMENTS := .audit-requirements.txt
 AUDIT_IGNORE :=
 
 .PHONY: help install install-dev install-mcp lock format format-check lint type test test-frankstate test-mcp cov cov-frankstate \
-	config comment-ratio yaml-check audit hooks pre-commit build release-prepare ci clean mcp-server \
+	config comment-ratio yaml-check audit hooks pre-commit build release-prepare release-test release-preview release workflows ci clean mcp-server \
 	function-app-build function-app-run function-app-stop function-app-logs \
 	docker-build docker-run docker-stop docker-prune docker-rebuild
 
@@ -23,13 +23,13 @@ help: ## Show every target
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-20s %s\n", $$1, $$2}'
 
 install: ## Sync the venv with the locked runtime dependencies
-	uv sync --frozen
+	uv sync --frozen --no-default-groups
 
-install-dev: ## Sync the quality env: examples + databricks extras and the dev group
-	uv sync --frozen --extra examples --extra databricks --group dev
+install-dev: ## Sync the quality env: examples, databricks and dev groups
+	uv sync --frozen --group examples --group databricks --group dev
 
-install-mcp: ## Sync the mcp env: examples + mcp extras (FastMCP 4) and the dev group; excludes databricks
-	uv sync --frozen --extra examples --extra mcp --group dev
+install-mcp: ## Sync the MCP env: examples, mcp (FastMCP 4) and dev groups
+	uv sync --frozen --group examples --group mcp --group dev
 
 lock: ## Refresh uv.lock from pyproject.toml
 	uv lock
@@ -51,9 +51,9 @@ test: ## Run every test
 	uv run pytest -q
 
 test-frankstate: ## Run only the published slice's tests
-	uv run pytest -q $(FRANKSTATE_TESTS)
+	uv run --locked --no-default-groups --group test pytest -q $(FRANKSTATE_TESTS)
 
-test-mcp: ## In the mcp env: prove the extra is installed, then run the whole suite without databricks
+test-mcp: ## Verify the MCP group, then run the whole suite without databricks
 	uv run python -c "import fastmcp, langchain.mcp"
 	uv run pytest -q
 
@@ -61,10 +61,10 @@ cov: ## Whole-tree coverage against [tool.coverage.report].fail_under
 	uv run pytest -q --cov --cov-report=term-missing
 
 cov-frankstate: ## Published slice coverage, the 90% release gate
-	uv run pytest -q $(FRANKSTATE_TESTS) --cov=src/frankstate --cov-report=term-missing --cov-fail-under=90
+	uv run --locked --no-default-groups --group test pytest -q $(FRANKSTATE_TESTS) --cov=src/frankstate --cov-report=term-missing --cov-fail-under=90
 
 config: ## Construct settings once, so a broken env fails here and not in a layout
-	PYTHONPATH=src uv run python -c "from config.settings import get_settings; get_settings()"
+	PYTHONPATH=src uv run python -c "from core_ai_examples.config.settings import get_settings; get_settings()"
 
 comment-ratio: ## Fail when '#' comment lines exceed COMMENT_RATIO_MAX of a file (frankstate reported only)
 	uv run python .github/scripts/comment_ratio.py --max $(COMMENT_RATIO_MAX) --report-only src/frankstate src main.py .github/scripts
@@ -85,23 +85,36 @@ pre-commit: ## Run every pre-commit hook over the whole tree
 
 build: clean ## Build wheel + sdist and validate their metadata
 	uv build
-	uv run twine check dist/*
+	uv run --no-default-groups --group release twine check dist/*
 
-release-prepare: ## Set VERSION in pyproject + uv.lock and build dist (called by semantic-release)
-	@test -n "$(VERSION)" || { echo "VERSION=X.Y.Z is required"; exit 1; }
-	uv version $(VERSION) --no-sync
-	$(MAKE) build
+release-prepare: ## Build the version selected by semantic-release in an isolated runner
+	@test -n "$(VERSION)"
+	SETUPTOOLS_SCM_PRETEND_VERSION_FOR_FRANKSTATE=$(VERSION) $(MAKE) build
+	python3 .github/scripts/verify_dist.py "$(VERSION)"
 
-ci: yaml-check lint format-check type comment-ratio cov cov-frankstate audit build pre-commit ## Everything the quality job runs, in CI order (the mcp job: install-mcp type test-mcp)
+release-test: ## Test the package boundary and version rules
+	uv run --locked --no-default-groups --group test --group release pytest -q tests/release
+
+release-preview: ## Compute the next version without writing Git refs
+	PYTHONPATH=.github/scripts uv run --locked --no-default-groups --group release semantic-release version --print
+
+release: ## Tag the merged commit and publish a GitHub Release (Actions only)
+	@test "$$GITHUB_ACTIONS:$$GITHUB_EVENT_NAME:$$GITHUB_REF" = "true:push:refs/heads/main"
+	PYTHONPATH=.github/scripts uv run --locked --no-default-groups --group release semantic-release version --no-commit --no-changelog
+
+workflows: ## Validate GitHub Actions
+	actionlint
+
+ci: yaml-check workflows release-test lint format-check type comment-ratio cov cov-frankstate audit build pre-commit ## Local quality and release checks
 
 clean: ## Remove build, dist, cache and audit artifacts
 	rm -rf build dist .pytest_cache .ruff_cache .mypy_cache .coverage src/frankstate.egg-info $(AUDIT_REQUIREMENTS)
 
 mcp-server: ## Run the FastMCP HTTP server locally
-	PYTHONPATH=src uv run python src/services/mcp/server_oaklang_agent.py
+	PYTHONPATH=src uv run python -m core_ai_examples.services.mcp.server_oaklang_agent
 
 function-app-build: ## Build the Azure Functions image
-	docker build -f src/services/functions/Dockerfile -t $(FUNCTION_APP_IMAGE_NAME) .
+	docker build -f src/core_ai_examples/services/functions/Dockerfile -t $(FUNCTION_APP_IMAGE_NAME) .
 
 function-app-run: function-app-build ## Run the Azure Functions container
 	docker run --rm -it -p $(FUNCTION_APP_PORT):80 --name $(FUNCTION_APP_CONTAINER_NAME) $(FUNCTION_APP_IMAGE_NAME)

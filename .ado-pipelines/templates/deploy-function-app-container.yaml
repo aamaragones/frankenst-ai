@@ -19,7 +19,7 @@ jobs:
   - template: run-docker-tests.yaml
     parameters:
       capability: ${{ parameters.capability }}
-      uv_sync_args: '--group dev --extra examples'
+      uv_sync_args: '--group dev --group examples'
       pytest_mark_expression: 'unit or integration'
 
   - job: BuildImage
@@ -34,7 +34,7 @@ jobs:
       - template: build-and-push-acr.yaml
         parameters:
           context_path: '.'
-          dockerfile: 'src/services/functions/Dockerfile'
+          dockerfile: 'src/core_ai_examples/services/functions/Dockerfile'
           image_name: ${{ parameters.image_name }}
           tag_version: '$(Build.BuildId)'
           build_args:

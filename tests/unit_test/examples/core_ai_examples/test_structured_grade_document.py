@@ -6,7 +6,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from core_ai_examples.components.runnables.structured_grade_document.structured_grade_document import (
     StructuredGradeDocument,
 )
-from core_ai_examples.models.structured_output.grade_documents import GradeDocuments
+from core_ai_examples.schemas.structured_output.grade_documents import GradeDocuments
 from tests.support.core_ai_examples_doubles import (
     FakeResponsesStructuredModel,
     FakeStructuredModel,

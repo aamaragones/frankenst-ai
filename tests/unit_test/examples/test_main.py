@@ -5,7 +5,7 @@ import pytest
 from langchain_core.language_models import BaseChatModel
 
 import main as main_module
-from services.llm.llm_services import LLMRuntime
+from core_ai_examples.services.llm.llm_services import LLMRuntime
 from tests.support.core_ai_examples_doubles import ToolBindingFakeModel
 
 pytestmark = pytest.mark.unit

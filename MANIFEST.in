@@ -1,0 +1,3 @@
+global-exclude *
+include LICENSE README-pypi.md pyproject.toml MANIFEST.in
+recursive-include src/frankstate *.py *.pyi py.typed

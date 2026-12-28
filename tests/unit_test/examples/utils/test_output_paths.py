@@ -7,10 +7,10 @@ from typing import Any, cast
 import pytest
 from langgraph.types import Command
 
-import utils.common as common_module
-import utils.config_loader as config_loader_module
-import utils.logger as logger_module
-import utils.rag.local_chroma as local_chroma_module
+import core_ai_examples.utils.common as common_module
+import core_ai_examples.utils.config_loader as config_loader_module
+import core_ai_examples.utils.logger as logger_module
+import core_ai_examples.utils.rag.local_chroma as local_chroma_module
 
 pytestmark = pytest.mark.unit
 
@@ -31,6 +31,7 @@ class _FakeSettings:
         default_factory=lambda: (
             Path(__file__).resolve().parents[4]
             / "src"
+            / "core_ai_examples"
             / "config"
             / "config_logging.yaml"
         )

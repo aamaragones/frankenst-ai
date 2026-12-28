@@ -4,8 +4,13 @@ from typing import Any, cast
 import pytest
 from pydantic_settings import BaseSettings
 
-import config.settings as settings_module
-from config.settings import AzureSettings, CoreSettings, LoggingSettings, get_settings
+import core_ai_examples.config.settings as settings_module
+from core_ai_examples.config.settings import (
+    AzureSettings,
+    CoreSettings,
+    LoggingSettings,
+    get_settings,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -21,7 +26,12 @@ def test_core_settings_resolve_default_repository_paths() -> None:
 
     assert settings.core_package_path == REPO_ROOT / "src"
     assert settings.project_root_path == REPO_ROOT
-    assert settings.config_directory_path == REPO_ROOT / "src" / "config"
+    assert (
+        settings.config_directory_path
+        == REPO_ROOT / "src" / "core_ai_examples" / "config"
+    )
+    assert settings.logs_directory_path == REPO_ROOT / "logs"
+    assert settings.artifacts_directory_path == REPO_ROOT / "artifacts"
     assert (
         settings.config_llms_file_path
         == settings.config_directory_path / "config_llms.yaml"
@@ -45,7 +55,10 @@ def test_core_settings_allow_environment_override(
     settings = get_settings()
 
     assert settings.core_package_path == override
-    assert settings.config_llms_file_path == override / "config" / "config_llms.yaml"
+    assert (
+        settings.config_llms_file_path
+        == override / "core_ai_examples" / "config" / "config_llms.yaml"
+    )
 
 
 def test_core_settings_allow_init_override_for_core_package_path() -> None:
@@ -54,7 +67,10 @@ def test_core_settings_allow_init_override_for_core_package_path() -> None:
     settings = CoreSettings(core_package_path=override)
 
     assert settings.project_root_path == Path("/tmp/frankenst-core")
-    assert settings.config_llms_file_path == override / "config" / "config_llms.yaml"
+    assert (
+        settings.config_llms_file_path
+        == override / "core_ai_examples" / "config" / "config_llms.yaml"
+    )
 
 
 def test_core_settings_read_logging_from_standard_env_names(

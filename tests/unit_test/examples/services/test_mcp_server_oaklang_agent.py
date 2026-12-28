@@ -6,11 +6,11 @@ import pytest
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 
-from services.llm.llm_services import LLMRuntime
+from core_ai_examples.services.llm.llm_services import LLMRuntime
 from tests.support.core_ai_examples_doubles import ScriptedToolCallingModel, tool_call
 
-pytest.importorskip("fastmcp", reason="needs the mcp extra")
-from services.mcp import server_oaklang_agent as server
+pytest.importorskip("fastmcp", reason="needs the mcp group")
+from core_ai_examples.services.mcp import server_oaklang_agent as server
 
 pytestmark = [pytest.mark.unit, pytest.mark.mcp]
 

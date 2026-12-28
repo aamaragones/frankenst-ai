@@ -2,11 +2,11 @@ from typing import Any
 
 import pytest
 
-import config.settings as settings_module
-from config.settings import get_settings
-from services.llm import llm_services as llms_module
-from services.llm.llm_services import LLMServices
-from utils.config_loader import read_yaml
+import core_ai_examples.config.settings as settings_module
+from core_ai_examples.config.settings import get_settings
+from core_ai_examples.services.llm import llm_services as llms_module
+from core_ai_examples.services.llm.llm_services import LLMServices
+from core_ai_examples.utils.config_loader import read_yaml
 
 pytestmark = pytest.mark.unit
 
@@ -39,6 +39,7 @@ def test_shipped_config_llms_declares_a_section_for_every_launch_key() -> None:
 
     assert config["launch"]
     for kind, provider in config["launch"].items():
+        assert provider == "ollama", f"{kind} must work in both install profiles"
         assert isinstance(config[provider][kind], dict), f"{provider}.{kind} missing"
 
 

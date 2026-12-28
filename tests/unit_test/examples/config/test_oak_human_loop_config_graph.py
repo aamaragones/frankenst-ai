@@ -10,20 +10,22 @@ from langgraph.graph import END
 from langgraph.types import Command
 from pydantic import ValidationError
 
-from config.graph_layout import oak_human_loop_config_graph as layout_module
-from config.settings import get_settings
 from core_ai_examples.components.edges.evaluators.route_human_node import RouteHumanNode
 from core_ai_examples.components.nodes.commands.human_review_sensitive_tool_call import (
     HumanReviewSensitiveToolCall,
 )
-from core_ai_examples.models.interrupt.human_review import HumanReviewDecision
-from core_ai_examples.models.stategraph.stategraph import SharedState
+from core_ai_examples.config.graph_layout import (
+    oak_human_loop_config_graph as layout_module,
+)
+from core_ai_examples.config.settings import get_settings
+from core_ai_examples.schemas.interrupt.human_review import HumanReviewDecision
+from core_ai_examples.schemas.stategraph.stategraph import SharedState
+from core_ai_examples.services.llm.llm_services import LLMRuntime
+from core_ai_examples.utils.config_loader import load_node_registry
 from frankstate import WorkflowBuilder
 from frankstate.entity.edge import ConditionalEdge, SimpleEdge
 from frankstate.entity.node import CommandNode, SimpleNode, ToolGraphNode
-from services.llm.llm_services import LLMRuntime
 from tests.support.core_ai_examples_doubles import ScriptedToolCallingModel, tool_call
-from utils.config_loader import load_node_registry
 
 pytestmark = pytest.mark.unit
 

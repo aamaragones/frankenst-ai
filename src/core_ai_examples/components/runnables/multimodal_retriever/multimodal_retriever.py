@@ -5,8 +5,8 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.retrievers import BaseRetriever
 from langchain_core.runnables import Runnable, RunnableLambda
 
+from core_ai_examples.utils.rag.processing import parse_context, parse_docs
 from frankstate.entity.runnable_builder import RetrieverMixin, RunnableBuilder
-from utils.rag.processing import parse_context, parse_docs
 
 
 class MultimodalRetriever(RetrieverMixin, RunnableBuilder):

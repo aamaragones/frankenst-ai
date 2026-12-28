@@ -9,9 +9,11 @@ from __future__ import annotations
 import shutil
 import subprocess
 import zipfile
+from email.parser import BytesParser
 from pathlib import Path
 
 import pytest
+from packaging.requirements import Requirement
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -41,7 +43,15 @@ def test_wheel_contains_only_frankstate(tmp_path: Path) -> None:
 
     with zipfile.ZipFile(wheels[0]) as wheel:
         names = wheel.namelist()
+        metadata = next(n for n in names if n.endswith(".dist-info/METADATA"))
+        headers = BytesParser().parsebytes(wheel.read(metadata))
 
+    assert not headers.get_all("Provides-Extra")
+    assert {Requirement(dep).name for dep in headers.get_all("Requires-Dist", [])} == {
+        "langchain-core",
+        "langgraph",
+        "pydantic",
+    }
     assert _top_level_packages(names) == {"frankstate"}
     assert "frankstate/py.typed" in names
     private = ("core_ai_examples/", "config/", "utils/", "services/")

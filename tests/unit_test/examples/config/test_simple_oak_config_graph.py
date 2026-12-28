@@ -6,8 +6,6 @@ import pytest
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage
 
-from config.graph_layout import simple_oak_config_graph as simple_oak_module
-from config.settings import get_settings
 from core_ai_examples.components.edges.evaluators.route_tool_condition import (
     RouteToolCondition,
 )
@@ -17,13 +15,17 @@ from core_ai_examples.components.nodes.enhancers.simple_messages_ainvoke import 
 from core_ai_examples.components.runnables.oaklang_agent.oaklang_agent import (
     OakLangAgent,
 )
-from core_ai_examples.models.stategraph.stategraph import SharedState
+from core_ai_examples.config.graph_layout import (
+    simple_oak_config_graph as simple_oak_module,
+)
+from core_ai_examples.config.settings import get_settings
+from core_ai_examples.schemas.stategraph.stategraph import SharedState
+from core_ai_examples.services.llm.llm_services import LLMRuntime
+from core_ai_examples.utils.config_loader import load_node_registry
 from frankstate import WorkflowBuilder
 from frankstate.entity.edge import ConditionalEdge, SimpleEdge
 from frankstate.entity.node import SimpleNode, ToolGraphNode
-from services.llm.llm_services import LLMRuntime
 from tests.support.core_ai_examples_doubles import ToolBindingFakeModel
-from utils.config_loader import load_node_registry
 
 pytestmark = pytest.mark.unit
 

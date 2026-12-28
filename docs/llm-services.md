@@ -4,13 +4,13 @@ title: LLM Services
 description: Provider-agnostic chat and embeddings runtimes (ollama, azure_ai, databricks) declared exclusively in config_llms.yaml, one runtime per launch key, with secrets resolved through settings.
 tags: [llm-services, ollama, azure-ai, databricks, secrets, configuration, responses-api]
 generated:
-    by: reference_agent
-    at: 2026-10-02T00:00:00Z
+    by: OpenCode/gpt-6.3-astra
+    at: "2026-12-28T09:22:30Z"
 ---
 
 # LLM Services
 
-`src/services/llm/llm_services.py` builds every chat model and embeddings client; the
+`src/core_ai_examples/services/llm/llm_services.py` builds every chat model and embeddings client; the
 rest of the code never instantiates a provider class. Providers: `ollama` (local),
 `azure_ai` (Foundry) and `databricks` (serving endpoints / AI Gateway). The homologue in
 `channel-planning` carries only `ollama` and `databricks`; a fix that applies to both
@@ -29,12 +29,12 @@ kwargs + {secret: NAME}    ──►    get_settings().resolve_secret()  ──�
 ```
 
 Resolution is env, then `.env`, then Key Vault only when `AZURE_KEY_VAULT_NAME` names one (otherwise a `LookupError` names the variable); the Key Vault lookup maps the name to kebab-case
-(`AZURE_INFERENCE_MODEL_NAME` → `azure-inference-model-name`). `utils.secrets` is the
-backend and only `config.settings` imports it: two readers of the same secret is how a
+(`AZURE_INFERENCE_MODEL_NAME` → `azure-inference-model-name`). `core_ai_examples.utils.secrets` is the
+backend and only `core_ai_examples.config.settings` imports it: two readers of the same secret is how a
 value ends up different in two places.
 
 **Never construct `ChatOllama`, `AzureAIOpenAIApiChatModel` or `ChatDatabricks` in
-application code**, and never call `utils.secrets.get_secret` directly.
+application code**, and never call `core_ai_examples.utils.secrets.get_secret` directly.
 
 ## Contract
 
@@ -66,7 +66,7 @@ LLMServices.get("model")                                     # RuntimeError befo
 Provider packages are imported inside each provider's importer (`_ollama_classes`,
 `_azure_ai_classes`, `_databricks_classes`), which runs only when a launch key selects
 that provider. An install may carry any subset of providers, and `launch()` builds every
-key at once, so `launch` must only name providers the current env installs; the extras
+key at once, so `launch` must only name providers the current env installs; the groups
 and their one conflict are in [examples.md](examples.md).
 
 ## Providers
@@ -94,7 +94,7 @@ databricks:
 launch:
   model: ollama        # azure_ai | databricks
   embeddings: ollama
-  low_model: ollama    # databricks, in an env synced with --extra databricks
+  low_model: ollama    # databricks, in an env synced with --group databricks
 ```
 
 `ollama` ships `gemma4:e4b-it-qat` and `embeddinggemma`; `azure_ai` reads
@@ -138,7 +138,7 @@ No token is written in a yaml or a Python file.
 
 ## Settings integration
 
-`config.settings` is the entry point for configuration **and** secrets. `AzureSettings`
+`core_ai_examples.config.settings` is the entry point for configuration **and** secrets. `AzureSettings`
 fields flagged `key_vault_fallback` fill from Key Vault after env and `.env` said nothing
 (`KeyVaultFallbackSettingsSource`), and `CoreSettings.resolve_secret(name)` is the door
 for any ad hoc secret: `LLMServices`, the Functions orchestrators and the retriever tool

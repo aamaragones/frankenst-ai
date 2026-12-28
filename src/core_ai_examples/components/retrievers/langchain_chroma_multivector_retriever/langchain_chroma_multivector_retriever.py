@@ -7,7 +7,7 @@ from langchain_core.retrievers import BaseRetriever
 from langchain_core.stores import BaseStore
 from langchain_core.vectorstores import VectorStore
 
-from utils.rag.local_chroma import (
+from core_ai_examples.utils.rag.local_chroma import (
     LOCAL_CHROMA_COLLECTION_NAME,
     LOCAL_CHROMA_DIRECTORY,
     LOCAL_DOC_ID_KEY,

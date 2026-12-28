@@ -1,106 +1,81 @@
 ---
 type: Runbook
 title: Release
-description: How a merge to main becomes a PyPI version through semantic-release, the one-time PyPI and GitHub settings behind it, the first automated release, and recovery.
+description: Protect main and publish the frankstate distribution from merged pull requests.
 tags: [release, semantic-release, pypi, github-actions, runbook]
 generated:
-    by: reference_agent
-    at: 2026-10-02T00:00:00Z
+    by: OpenCode/gpt-6.3-astra
+    at: "2026-12-28T10:11:03Z"
 ---
 
 # Release
 
-Nobody edits the version. A push to `main` runs `.github/workflows/release.yaml`, and
-semantic-release decides from the commits since the last tag whether a version exists,
-which one, and what its notes say. The commit types and what they cut are in
-[ways-of-working.md](ways-of-working.md).
+## Activate repository protection
 
-## What one run does
+Manage protection directly in GitHub Settings. Enable the PR requirement immediately.
+Use a `ci:` title for the adoption PR and let its checks run before requiring them.
 
-```
-push main ──▶ quality (ci.yaml: frankstate matrix, quality, mcp, security)
-          ──▶ release  (environment: release)
-                npx semantic-release
-                  1. analyse commits since tag X.Y.Z; stop here if nothing releases
-                  2. write the notes on top of CHANGELOG.md
-                  3. make release-prepare VERSION=A.B.C
-                       uv version A.B.C --no-sync      pyproject.toml + uv.lock
-                       make build                      dist/*.whl, dist/*.tar.gz, twine check
-                  4. commit "chore(release): A.B.C [skip ci]" (CHANGELOG, pyproject, uv.lock), tag A.B.C
-                  5. GitHub Release A.B.C with the two dists attached
-                pypa/gh-action-pypi-publish   only if dist/ exists, i.e. a release happened
-```
+1. **Settings → General → Pull Requests**: allow squash merging only, select
+   **Pull request title** as the default commit message and enable **Automatically
+   delete head branches**. GitHub deletes eligible source branches in this
+   repository after merge. Protected branches and forks have separate controls.
+2. **Settings → Code security**: enable the dependency graph for Dependency Review,
+   Dependabot alerts, security updates, secret scanning and push protection.
+3. **Settings → Rules → Rulesets → main**: edit the active default branch ruleset.
+   Leave the bypass list empty. Keep deletion and force pushes blocked. Require
+   linear history and a PR with zero approvals, resolved conversations and squash
+   merging only. Leave **Restrict updates** off so the maintainer can merge.
+   Save. Once the adoption PR runs, require **CI required** and **Validate title**
+   from GitHub Actions and an up-to-date branch. Save again before merging.
+   For tag protection, use a separate tag ruleset targeting `*.*.*` that allows
+   creation and blocks updates and deletions.
+4. **Settings → Environments → release**: allow deployments from the `main`
+   branch only, with no tag patterns or required reviewers. In the PyPI project
+   `frankstate`, verify the trusted publisher: owner `aamaragones`, repository
+   `frankenst-ai`, filename `release.yaml`, environment `release`. The old
+   `release.yml` registration caused `invalid-publisher` for 0.2.2.
 
-Tags are bare `X.Y.Z`, never `vX.Y.Z`, because the existing tags are. The publish step
-runs in the same job as semantic-release on purpose: GitHub starts no workflow for a
-push made with `GITHUB_TOKEN`, so a workflow triggered by the new tag would never fire.
-The old tag-triggered release had exactly that shape and would have published nothing.
+## From merge to PyPI
 
-Version equality is by construction: `uv version` writes what semantic-release tags.
-`uv.lock` carries its own `frankstate` version entry, which is why it is re-locked and
-committed with the release.
+Every PR runs CI. `CI required` checks all five jobs including the Python matrix.
+The impact summary compares the PR head to its merge base. On `main`, the release
+workflow examines pending commits since the latest reachable numeric `X.Y.Z` tag.
+It checks the package roots declared in setuptools discovery, build configuration,
+distribution metadata under `[project]`, the PyPI readme, license and source
+manifest. Changes confined to `[dependency-groups]` or `uv.lock` do not count.
+Removing the former installation extras changes public metadata once. Until the
+next publication, the existing 0.3.0 artifacts on PyPI still expose those extras.
 
-## One-time setup
+Python Semantic Release uses the same filter for version selection and notes.
+`impacted=true` triggers evaluation. If all eligible commits are maintenance
+changes without a version increment, `released=false` and publication is skipped.
+Otherwise the highest applicable increment wins:
 
-| Where | Setting | Why |
-| --- | --- | --- |
-| PyPI, project `frankstate` | Trusted publisher: owner `aamaragones`, repo `frankenst-ai`, workflow `release.yaml`, environment `release` | OIDC instead of a token. Renaming the workflow file or the environment breaks publishing silently |
-| GitHub, Environments | `release` exists; no required reviewers | A reviewer would block every automatic release |
-| GitHub, General | Squash merge only; squash title = **pull request title** | The default takes a single commit's message, which nobody validated |
-| GitHub, Branches | Ruleset on `main` with **no required status checks**: only "restrict deletions" and "block force pushes" | Required checks apply to every push, including the `chore(release): X.Y.Z` commit semantic-release pushes with `GITHUB_TOKEN`, so they reject the release (`GH013 ... required status checks are expected`); in a personal repository the Actions app cannot be a bypass actor. The gate is the PR: CI runs there and `main` is squash-only. If enforcement is ever wanted, push the release commit with an owner PAT stored in the `release` environment and add the Admin role as bypass actor |
-| Local | `brew install node` | For the dry run below; nothing in the Python toolchain needs it |
+| Leading type | Bump during 0.x |
+| --- | --- |
+| `feat`, `!` or a `BREAKING CHANGE:` footer | minor |
+| `fix`, `perf`, `revert` | patch |
+| `chore`, `build`, `ci`, `refactor`, `docs`, `test`, `style` without a breaking change | none |
 
-The job names above are the check names; renaming a job orphans its rule.
+Use `!` in the title for breaking changes. Review the final squash title and
+body before merging, including any breaking change footer. `allow_zero_version = true` and
+`major_on_zero = false` keep the package on 0.x until a deliberate stable release.
+Run `make release-test` locally and `make release-preview` on a full `main` checkout.
+The preview sees committed history only.
 
-## First release under this scheme
-
-The last hand-made tag is `0.2.2`, and **it never reached PyPI**: its run
-(2026-08-20) failed at "Publish to PyPI" with `invalid-publisher`. `0.2.0` and `0.2.1`
-published through `release.yml`; the file was renamed to `release.yaml` on 2026-07-18
-and the trusted publisher on PyPI still names `release.yml`, so the claim GitHub sends
-(`workflow: release.yaml`) matches nothing. PyPI stops at `0.2.1` and no GitHub Release
-`0.2.2` exists. The fix is the publisher row above, on pypi.org; nothing in the repo can be.
-
-The commits above `0.2.2` do not parse as Conventional Commits, so semantic-release
-ignores them. Two PRs, in this order:
-
-1. On PyPI, edit the trusted publisher's workflow name from `release.yml` to
-   `release.yaml` (table above).
-2. `fix(deps): require langchain-core >=1.6,<1.7`, a two-file PR against the old
-   workflow. The old `release.yaml` fires only on tags, so merging it cuts nothing; the
-   commit waits in range.
-3. Switch the repository to squash-only merges with the PR title as the commit title.
-4. The adoption PR: `ci: adopt semantic-release, make-driven CI and OKF docs | chore(examples): ...`.
-   It carries the new gates and the code they gate, which is why it cannot be split.
-   On merge, `release.yaml` runs on `main` for the first time: the analysis finds the
-   `fix(deps)` commit, cuts `0.2.3`, publishes, and the `ci:`/`chore` commit is hidden
-   from the notes.
-5. `gh workflow run release.yaml -f republish_tag=0.2.2` publishes the version that
-   missed, so PyPI and the tags agree.
-6. Add a ruleset on `main` that blocks deletion and force pushes, and nothing else:
-   required checks would reject the release commit (see the table above).
-
-`CHANGELOG.md` keeps the hand-written Keep a Changelog history below the generated
-entries; a marker line records where the format changed. It is never edited again.
-
-## Dry run locally
-
-```bash
-npm install --no-audit --no-fund
-GITHUB_TOKEN=$(gh auth token) npx semantic-release --dry-run --no-ci \
-    --branches "$(git branch --show-current)"
-```
-
-Prints the next version and its notes; writes nothing. `--branches` is needed because
-a dry run only analyses a configured release branch, `--no-ci` because the shell is not
-a CI environment.
+After CI succeeds, `make release` builds with the selected version supplied to
+setuptools-scm, checks both archives, tags the merged commit and creates a GitHub
+Release. The historical `CHANGELOG.md` stays intact. The old release commit hit
+`GH013` on 0.3.0; keep `--no-commit --no-changelog` so branch protection stays on.
+The upload job receives only the verified distributions and OIDC permission.
+It runs in the same workflow because tags created by `GITHUB_TOKEN` do not start
+another workflow. No personal token or PyPI password is needed.
 
 ## Recovery
 
-| Symptom | Cause | Action |
-| --- | --- | --- |
-| Tag and GitHub Release exist, PyPI does not have the version | The upload failed after the tag was pushed; a rerun finds no new commits and releases nothing | `gh workflow run release.yaml -f republish_tag=A.B.C` rebuilds from the tag and uploads |
-| `invalid-publisher` at "Publish to PyPI" | PyPI has no trusted publisher whose four claims match: owner, repo, workflow **filename**, environment. The log prints the claims GitHub sent | Create or correct the publisher on pypi.org to those exact values; then `republish_tag` for the version that missed |
-| Merged, no release | The squash title was not a releasing type | Intentional for `chore`/`build`/`ci`; otherwise the next PR carries the right type |
-| Two merges in a row | Runs queue on the `release-<repo>` concurrency group, never cancel | None; each analyses from the latest tag |
-| A `feat!` on 0.x cut a minor | `{"breaking": true, "release": "minor"}` in `.releaserc` | Delete that rule when the API is declared stable |
+If GitHub has both assets but PyPI is missing a file, run the workflow on `main`
+with `dry_run` disabled and `republish_tag` set to the existing version. It verifies
+tag ancestry and archive metadata and skips files already published. If GitHub
+is missing assets, recover the original build and verify it before attaching the
+missing files. Never move a published tag. A manual run with `dry_run` enabled
+only previews the pending release.

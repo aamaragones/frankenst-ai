@@ -3,14 +3,16 @@ from typing import Any, cast
 import pytest
 from azure.search.documents.indexes import SearchIndexClient
 
-from utils.rag.ai_search_schemas import (
+from core_ai_examples.utils.rag.ai_search_schemas import (
     get_ai_search_schema_name,
     list_ai_search_index_names,
     list_ai_search_schema_names,
     load_ai_search_index_definition,
     load_registered_ai_search_index_definition,
 )
-from utils.rag.ai_search_unstructured_indexer import AISearchIndexManager
+from core_ai_examples.utils.rag.ai_search_unstructured_indexer import (
+    AISearchIndexManager,
+)
 
 pytestmark = pytest.mark.unit
 

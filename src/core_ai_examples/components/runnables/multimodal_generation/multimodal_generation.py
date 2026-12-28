@@ -6,11 +6,11 @@ from langchain_core.messages import HumanMessage
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable, RunnableLambda
 
-from frankstate.entity.runnable_builder import PromptMixin, RunnableBuilder
-from utils.common import (
+from core_ai_examples.utils.common import (
     load_and_clean_text_file,
     resolve_package_resource,
 )
+from frankstate.entity.runnable_builder import PromptMixin, RunnableBuilder
 
 
 class MultimodalGeneration(PromptMixin, RunnableBuilder):
