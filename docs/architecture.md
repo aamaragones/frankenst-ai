@@ -4,8 +4,8 @@ title: Architecture
 description: Repository layers and the dependency rule, the frankstate assembly lifecycle, entity contracts, the kwargs seam on nodes and on WorkflowBuilder, and the invariants the tests enforce.
 tags: [architecture, frankstate, langgraph, layers, contracts]
 generated:
-    by: reference_agent
-    at: 2026-10-02T00:00:00Z
+    by: OpenCode/gpt-6.3-astra
+    at: "2026-12-28T09:22:30Z"
 ---
 
 # Architecture
@@ -17,32 +17,37 @@ repository exists to show one way of consuming it. How to run the examples is in
 
 ## Layers and the dependency rule
 
-| Layer | Path | Role | Contract |
-| --- | --- | --- | --- |
-| Patterns | `src/frankstate/` | The published wheel. Imports nothing from this repo | Public, versioned by the PR title type (see [release.md](release.md)) |
-| Config | `src/config/` | `settings.py`, the three YAML files, `graph_layout/` | The single door to configuration and secrets |
-| Shared | `src/utils/` | config loader, logger, secrets backend, blob storage, Ollama proxy, RAG indexers | Reads paths from `config.settings`; never imports `services` or a core. `secrets.py` imports nothing from the repo |
-| Core examples | `src/core_ai_examples/` | components (nodes, edges, runnables, tools, retrievers) and models | Reference, not public API |
-| Services | `src/services/` | `llm/` (LLMServices), `mcp/`, `functions/` (Azure Functions) | Adapters; reach a core only to expose it |
+`src/` contains two Python packages. `frankstate` supplies the published SDK
+([release policy](release.md)). `core_ai_examples` consumes it. All paths below
+are relative to `src/core_ai_examples/`. Use `core_ai_examples.` for imports
+across layers.
+
+| Layer | Role | Dependency rule |
+| --- | --- | --- |
+| `components/` | Nodes, edges, runnables, retrievers and tools | Keep services and graph layouts out of components |
+| `schemas/` | Graph state, tool inputs, structured output and interrupt payloads | Keep services and graph layouts out of data contracts |
+| `config/` | Typed settings, YAML and `graph_layout/` | Only layouts wire components to LLM services |
+| `services/` | LLM runtimes, MCP server and Azure Functions | Adapters expose the application |
+| `utils/` | Configuration loading, logging, secrets, storage, Ollama and RAG helpers | No imports from services, components or schemas |
 
 ```
-core_ai_examples ─┐
-services ─────────┼──▶ config, utils, frankstate
-                  │
-services ─────────┴──▶ core_ai_examples   (adapters only: Functions orchestrators, MCP server)
-config/graph_layout ──▶ core_ai_examples, services.llm   (the one sanctioned upward import)
-config/settings ──▶ utils.secrets   (and nothing else imports utils.secrets)
+core_ai_examples ──▶ frankstate
+services.mcp ──▶ config.graph_layout ──▶ components, schemas, services.llm
+services.functions ──▶ components, schemas, services.llm
+config.settings ──▶ utils.secrets   (the only allowed importer)
 ```
 
 The layouts are the exception on purpose: a `GraphLayout` wires core components to a
-model, so it must see both. Nothing under `core_ai_examples` imports it back. Before
+model, so it must see both. Components and schemas never import layouts back. Before
 this rule `services` and the examples imported each other in six files, and the only
 way to import either was the editable install's `.pth` file: a fresh checkout without
 `uv sync` could not run a single example test. `tests/unit_test/examples/config/test_layer_imports.py`
 scans the imports and fails the PR that reintroduces a cycle.
 
 The wheel is frozen at the artifact level: `tests/integration_test/test_wheel_contents.py`
-builds it and fails if `config/`, `utils/`, `core_ai_examples/` or `services/` leak in.
+builds it and checks the package roots, type marker, runtime requirements and absence
+of installation extras. The reference application can depend on the SDK; the SDK
+has no dependency on the application.
 
 ## The `frankstate` package
 
@@ -134,11 +139,19 @@ the line that passed it, so the check against the class annotations happens ther
 
 ## Runtime constraints
 
+The build backend uses `setuptools>=80` and `setuptools-scm>=9,<11` for
+Git-derived versions. `python-semantic-release==10.7.0` belongs to the `release`
+group, which `dev` includes. Release automation stays in `.github/scripts/`
+outside the wheel and sdist.
+
 Python `>=3.12.3`; `langchain-core>=1.6,<2`, `langgraph>=1.2,<2`, `pydantic>=2.13,<3`.
 Major-bounded ranges, never `==`: the package introspects LangGraph signatures instead
 of hardcoding them, so a LangGraph minor does not need a `frankstate` release, and a
-library that pins exact versions cannot be installed next to anything else. The `examples` extra adds the providers and
-tooling the reference layer needs; it does not ship the reference code.
+library that pins exact versions cannot be installed next to anything else.
+The [PEP 735](https://peps.python.org/pep-0735/) dependency groups `examples`,
+`databricks` and `mcp` belong to the checkout. They share `uv.lock` with the SDK
+and stay out of the wheel's dependency metadata. The [install profiles](examples.md#setup)
+select one of the two incompatible MCP dependency ranges.
 
 ## Invariants
 
@@ -148,4 +161,4 @@ tooling the reference layer needs; it does not ship the reference code.
 4. `build_runtime()` and `layout()` run at most once per instance.
 5. Native LangGraph options travel through `**kwargs`: `add_node()`'s on nodes, `StateGraph`'s and `compile()`'s on `WorkflowBuilder`.
 6. The build returns an official LangGraph graph; there is no second runtime.
-7. `config.settings` is the only entry point to configuration paths and secrets.
+7. `core_ai_examples.config.settings` is the only entry point to configuration paths and secrets.

@@ -5,7 +5,7 @@ from langchain_core.tools import BaseTool
 from langgraph.types import Command, interrupt
 from pydantic import BaseModel
 
-from core_ai_examples.models.interrupt.human_review import (
+from core_ai_examples.schemas.interrupt.human_review import (
     HumanReviewDecision,
     HumanReviewRequest,
 )

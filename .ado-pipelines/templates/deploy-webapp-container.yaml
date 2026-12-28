@@ -13,7 +13,7 @@ parameters:
     default: '.'
   - name: dockerfile
     type: string
-    default: 'src/Dockerfile'
+    default: 'Dockerfile'
   - name: image_name
     type: string
   - name: service_connection
@@ -23,7 +23,7 @@ jobs:
   - template: run-docker-tests.yaml
     parameters:
       capability: ${{ parameters.capability }}
-      uv_sync_args: '--group dev --extra examples --extra mcp'
+      uv_sync_args: '--group dev --group examples --group mcp'
       pytest_mark_expression: 'unit or integration'
 
   - job: BuildImage

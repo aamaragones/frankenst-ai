@@ -1,6 +1,5 @@
 import pytest
 
-from config.settings import get_settings
 from core_ai_examples.components.tools.dominate_pokemon.dominate_pokemon_property import (
     DominatePokemonProperty,
 )
@@ -19,7 +18,8 @@ from core_ai_examples.components.tools.random_movements.random_movements_propert
 from core_ai_examples.components.tools.random_movements.random_movements_tool import (
     RandomMovementsTool,
 )
-from utils.config_loader import load_node_registry
+from core_ai_examples.config.settings import get_settings
+from core_ai_examples.utils.config_loader import load_node_registry
 
 pytestmark = pytest.mark.unit
 

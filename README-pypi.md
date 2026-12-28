@@ -57,14 +57,10 @@ With `uv`:
 uv pip install frankstate
 ```
 
-Optional example dependencies:
-
-```bash
-pip install frankstate[examples]
-```
-
-The published wheel contains only `frankstate`.
-Repository-level reference code, service integrations, notebooks, and tests are not part of the base package.
+The wheel contains only `frankstate`. To run the
+[reference examples](https://github.com/aamaragones/frankenst-ai/blob/main/docs/examples.md),
+clone the repository and run `make install-dev` or `make install-mcp`.
+These commands replace the former `examples`, `databricks` and `mcp` installation extras.
 
 ## Minimal Example
 
@@ -128,10 +124,10 @@ RetrieveContext(retriever=my_retriever, strict=True)   # in the layout
 If you are browsing the repository instead of the published package:
 
 - `src/frankstate` is the reusable package.
-- `src/core_ai_examples` is the repository reference layer.
-- `src/services` contains repository integrations and deployment entrypoints.
+- `src/core_ai_examples` contains the reference application, including its configuration,
+  schemas, services and utilities.
 
-Those repository layers help demonstrate how `frankstate` can be consumed, but they are not the stable public API of the base wheel.
+Only `frankstate` is included in the published wheel.
 
 ## Runnable Builders
 

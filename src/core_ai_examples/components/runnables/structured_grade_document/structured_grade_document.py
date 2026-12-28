@@ -9,8 +9,11 @@ from langchain_core.runnables import Runnable, RunnableLambda
 from langchain_core.utils.function_calling import convert_to_openai_function
 from pydantic import BaseModel
 
+from core_ai_examples.utils.common import (
+    load_and_clean_text_file,
+    resolve_package_resource,
+)
 from frankstate.entity.runnable_builder import PromptMixin, RunnableBuilder
-from utils.common import load_and_clean_text_file, resolve_package_resource
 
 
 class StructuredGradeDocument(PromptMixin, RunnableBuilder):

@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from config.settings import get_settings
-from utils.config_loader import load_node_registry
+from core_ai_examples.config.settings import get_settings
+from core_ai_examples.utils.config_loader import load_node_registry
 
 pytestmark = pytest.mark.unit
 

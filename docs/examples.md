@@ -1,11 +1,11 @@
 ---
 type: Guide
 title: Reference examples
-description: The four GraphLayouts under src/config/graph_layout, the two install profiles (databricks or mcp), tools declared by name, the human-in-the-loop pause and resume, logging, and the MCP and Azure Functions services.
+description: Run the four GraphLayouts in core_ai_examples, choose an install profile, configure tools and logging, review tool calls and deploy the MCP and Azure Functions services.
 tags: [examples, layouts, ollama, azure, langgraph, interrupt, mcp, logging]
 generated:
-    by: reference_agent
-    at: 2026-10-02T00:00:00Z
+    by: OpenCode/gpt-6.3-astra
+    at: "2026-12-28T09:22:30Z"
 ---
 
 # Reference examples
@@ -18,12 +18,17 @@ are in [architecture.md](architecture.md); the model configuration in
 ## Setup
 
 ```bash
-make install-dev    # examples + databricks extras, dev group: the quality env
-make install-mcp    # examples + mcp extras, dev group: the MCP server and client env
+make install-dev    # examples + databricks + dev
+# Alternatively, for the MCP server and client:
+make install-mcp    # examples + mcp + dev
 cp .env.example .env                            # only the variables your provider needs
 ```
 
-| Extra | Adds | Combines with |
+The checkout uses PEP 735 groups. If you previously installed the extras from
+`frankstate` 0.3.0, use one of the two Make targets above in a clone instead.
+For the providers alone, run `uv sync --frozen --no-default-groups --group examples`.
+
+| Group | Adds | Combines with |
 | --- | --- | --- |
 | `examples` | the providers `ollama` and `azure_ai`, RAG tooling, notebooks | always |
 | `databricks` | `databricks-langchain`, the `databricks` provider | `examples`; never `mcp` |
@@ -33,7 +38,7 @@ cp .env.example .env                            # only the variables your provid
 `[tool.uv].conflicts` makes `uv sync` refuse the pair. Since `LLMServices.launch()` builds
 every `launch` key, the shipped yaml keeps them on `ollama`, which both envs carry.
 
-Pick a provider in `src/config/config_llms.yaml` under `launch:`. The shipped file
+Pick a provider in `src/core_ai_examples/config/config_llms.yaml` under `launch:`. The shipped file
 points at Ollama, so the examples run with no account:
 
 ```bash
@@ -81,8 +86,8 @@ The rendered diagrams under `artifacts/layouts/` were produced this way.
 
 ```python
 from frankstate import WorkflowBuilder
-from config.graph_layout.simple_oak_config_graph import SimpleOakConfigGraph
-from core_ai_examples.models.stategraph.stategraph import SharedState
+from core_ai_examples.config.graph_layout.simple_oak_config_graph import SimpleOakConfigGraph
+from core_ai_examples.schemas.stategraph.stategraph import SharedState
 
 graph = WorkflowBuilder(config=SimpleOakConfigGraph, state_schema=SharedState).compile()
 graph.invoke({"messages": [("user", "Which Pokémon evolves from Charmander?")]})
@@ -94,8 +99,8 @@ through each layout interactively; they are exploratory and not part of the suit
 ## Human in the loop
 
 `HumanReviewSensitiveToolCall` pauses with `interrupt(HumanReviewRequest, response_schema=
-HumanReviewDecision)` when the agent calls a sensitive tool. Both models live in
-`src/core_ai_examples/models/interrupt/human_review.py`: the request is what the reviewer
+HumanReviewDecision)` when the agent calls a sensitive tool. Both schemas live in
+`src/core_ai_examples/schemas/interrupt/human_review.py`: the request is what the reviewer
 sees, the decision what they answer, validated by LangGraph before the node resumes.
 
 ```python
@@ -117,12 +122,12 @@ text and sends the agent round again. `research/demo_human_in_the_loop.ipynb` ru
 
 | Variable | Read by | Purpose |
 | --- | --- | --- |
-| `FRANK_CORE_PACKAGE_PATH` | `settings` | Overrides the `src/` root the yaml paths hang off |
+| `FRANK_CORE_PACKAGE_PATH` | `settings` | Source root (default `src/`); place custom YAML under `<root>/core_ai_examples/config/` |
 | `AZURE_KEY_VAULT_NAME` | `settings` | Enables the Key Vault fallback for every `{secret: NAME}` and every flagged settings field; unset, a missing secret is a `LookupError` naming the variable |
 | `AZURE_FOUNDRY_PROJECT_ENDPOINT`, `AZURE_INFERENCE_MODEL_NAME`, `AZURE_EMBEDDINGS_ENDPOINT`, `AZURE_EMBEDDINGS_MODEL_NAME` | `config_llms.yaml` | The `azure_ai` provider |
 | `DATABRICKS_LLM_ENDPOINT`, `DATABRICKS_EMBEDDINGS_ENDPOINT` | `config_llms.yaml` | The `databricks` provider |
 | `AZURE_SEARCH_SERVICE_ENDPOINT`, `AZURE_SEARCH_API_KEY` | `settings.azure`, the retriever tool | Azure AI Search for `ai_search_rag` and the Functions app |
-| `AZURE_BLOB_STORAGE_NAME` | `utils.blob_storage` | Source PDFs for the indexer Function |
+| `AZURE_BLOB_STORAGE_NAME` | `core_ai_examples.utils.blob_storage` | Source PDFs for the indexer Function |
 
 Values live in the environment or in `.env` at the repository root, which settings finds
 from any working directory, never in yaml or Python. Any code that needs a secret calls
@@ -142,11 +147,11 @@ carries a system prompt.
 
 ## Services
 
-- **MCP server** (`mcp` env): `make mcp-server` runs `src/services/mcp/server_oaklang_agent.py`
+- **MCP server** (`mcp` env): `make mcp-server` runs `core_ai_examples.services.mcp.server_oaklang_agent`
   on port 8000; the root `Dockerfile` runs the same process. A human-review pause ends
   the tool call with the review question, since nothing resumes it over MCP. The client
   side is `langchain.mcp.MCPAdapter`, in `research/demo_graphs_comunication_mpc_tools.ipynb`.
-- **Azure Functions** (`src/services/functions/`): an EventGrid indexer and two MCP
-  tools. `function_app.py` is a container packaging artifact that loads only after the
-  build reshapes the tree under `/home/site/wwwroot`, so it is not importable from the
-  repo. Local run: `make function-app-run`, then `make function-app-logs`.
+- **Azure Functions** (`src/core_ai_examples/services/functions/`): an EventGrid indexer
+  and two MCP tools. The container copies `function_app.py` and `host.json` to
+  `/home/site/wwwroot`. Blueprints use the same package imports in the checkout
+  and in Azure. Local run: `make function-app-run`, then `make function-app-logs`.

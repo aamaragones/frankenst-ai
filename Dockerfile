@@ -15,8 +15,8 @@ ENV PATH="/app/.venv/bin:/root/.local/bin:$PATH"
 
 COPY pyproject.toml uv.lock README-pypi.md LICENSE /app/
 COPY src /app/src
-RUN uv sync --frozen --no-dev --extra examples --extra mcp
+RUN uv sync --frozen --no-default-groups --group examples --group mcp
 
 EXPOSE 8000
 
-CMD ["python", "src/services/mcp/server_oaklang_agent.py"]
+CMD ["python", "-m", "core_ai_examples.services.mcp.server_oaklang_agent"]

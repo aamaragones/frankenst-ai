@@ -4,9 +4,13 @@ from typing import Any, cast
 import pytest
 from azure.identity import DefaultAzureCredential
 
-import config.settings as settings_module
-from services.llm import llm_services as llms_module
-from services.llm.llm_services import LLMRuntime, LLMServices, _class_key
+import core_ai_examples.config.settings as settings_module
+from core_ai_examples.services.llm import llm_services as llms_module
+from core_ai_examples.services.llm.llm_services import (
+    LLMRuntime,
+    LLMServices,
+    _class_key,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -435,8 +439,9 @@ def test_launch_reads_config_llms_from_settings(
         "resolve_ollama_base_url",
         lambda config_host=None: "http://ollama.local",
     )
-    (tmp_path / "config").mkdir()
-    (tmp_path / "config" / "config_llms.yaml").write_text(
+    config_dir = tmp_path / "core_ai_examples" / "config"
+    config_dir.mkdir(parents=True)
+    (config_dir / "config_llms.yaml").write_text(
         "ollama:\n  model:\n    model: gemma4\nlaunch:\n  model: ollama\n",
         encoding="utf-8",
     )
@@ -455,7 +460,8 @@ def test_a_provider_whose_package_is_missing_names_the_launch_key(
     )
 
     with pytest.raises(
-        RuntimeError, match="launch.judge selects databricks.*not installed"
+        RuntimeError,
+        match="launch.judge selects databricks.*not installed.*Sync the group",
     ):
         LLMServices.build_runtime(
             {"launch": {"judge": "databricks"}, "databricks": {"judge": {"model": "m"}}}

@@ -4,10 +4,10 @@ from azure.core.credentials import AzureKeyCredential
 from azure.search.documents import SearchClient
 from langchain_core.embeddings import Embeddings
 
-from config.settings import get_settings
 from core_ai_examples.components.retrievers.ai_search_simple_semantic_retriever.ai_search_simple_semantic_retriever import (
     AISearchSimpleSemanticRetriever,
 )
+from core_ai_examples.config.settings import get_settings
 
 INDEX_NAME = "pokeseriex-index"
 

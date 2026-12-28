@@ -16,26 +16,28 @@ LAYOUTS = ("simple_oak", "oak_human_loop", "local_vectorstore_rag", "ai_search_r
 
 
 def _resolve(layout: str) -> tuple[type[Any], type[Any]]:
-    from core_ai_examples.models.stategraph.ragstategraph import RAGState
-    from core_ai_examples.models.stategraph.stategraph import SharedState
+    from core_ai_examples.schemas.stategraph.ragstategraph import RAGState
+    from core_ai_examples.schemas.stategraph.stategraph import SharedState
 
     if layout == "simple_oak":
-        from config.graph_layout.simple_oak_config_graph import SimpleOakConfigGraph
+        from core_ai_examples.config.graph_layout.simple_oak_config_graph import (
+            SimpleOakConfigGraph,
+        )
 
         return SimpleOakConfigGraph, SharedState
     if layout == "oak_human_loop":
-        from config.graph_layout.oak_human_loop_config_graph import (
+        from core_ai_examples.config.graph_layout.oak_human_loop_config_graph import (
             OakHumanLoopConfigGraph,
         )
 
         return OakHumanLoopConfigGraph, SharedState
     if layout == "local_vectorstore_rag":
-        from config.graph_layout.local_vectorstore_adaptive_rag_config_graph import (
+        from core_ai_examples.config.graph_layout.local_vectorstore_adaptive_rag_config_graph import (
             LocalVectorStoreAdaptiveRAGConfigGraph,
         )
 
         return LocalVectorStoreAdaptiveRAGConfigGraph, RAGState
-    from config.graph_layout.ai_search_adaptive_rag_config_graph import (
+    from core_ai_examples.config.graph_layout.ai_search_adaptive_rag_config_graph import (
         AISearchAdaptiveRAGConfigGraph,
     )
 
@@ -48,8 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--with-metadata", action="store_true")
     args = parser.parse_args(argv)
 
+    from core_ai_examples.utils.logger import configure_logging
     from frankstate import WorkflowBuilder
-    from utils.logger import configure_logging
 
     configure_logging()
     layout_cls, state_schema = _resolve(args.layout)

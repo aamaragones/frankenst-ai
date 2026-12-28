@@ -1,127 +1,137 @@
-# Release and publish in one run: semantic-release pushes the tag with GITHUB_TOKEN,
-# and GitHub starts no workflow for that push, so a tag-triggered publish would
-# never fire. `dist/` exists only when a version was cut, which gates the upload.
 name: release
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Run semantic-release without committing, tagging or publishing
+        description: Preview the next release
         type: boolean
-        default: false
+        default: true
       republish_tag:
-        description: Rebuild an existing tag and upload it to PyPI (upload failed after the tag)
+        description: Recover existing GitHub Release assets (X.Y.Z)
         type: string
         default: ""
+
+permissions:
+  contents: read
 
 concurrency:
   group: release-${{ github.repository }}
   cancel-in-progress: false
 
 jobs:
+  changes:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      impacted: ${{ steps.package.outputs.impacted }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: package
+        run: python3 .github/scripts/impact.py release
+
   quality:
-    name: quality
-    permissions:
-      contents: read
+    needs: changes
+    if: needs.changes.outputs.impacted == 'true' && !inputs.republish_tag
     uses: ./.github/workflows/ci.yaml
-    secrets: inherit
 
   release:
-    name: release
     needs: quality
     if: github.event_name == 'push' || inputs.dry_run
     runs-on: ubuntu-latest
-    environment:
-      name: release
+    timeout-minutes: 20
     permissions:
       contents: write
-      id-token: write
+    outputs:
+      released: ${{ steps.semantic.outputs.released }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
-          persist-credentials: true
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v8.1.0
+      - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
         with:
           version: "0.12.5"
-          enable-cache: true
-          cache-suffix: release
-
-      - name: Sync project with development dependencies
-        run: uv sync --frozen --group dev
-
-      - name: Set up Node
-        uses: actions/setup-node@v5
-        with:
-          node-version: "20"
-
-      - name: Install release tooling
-        run: npm install --no-audit --no-fund
-
-      - name: Run semantic-release
+          enable-cache: false
+      - run: uv sync --locked --no-default-groups --group release
+      - id: semantic
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
-        run: npx semantic-release $DRY_RUN
-
-      - name: Detect a cut release
-        id: dist
+          GH_TOKEN: ${{ github.token }}
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          if ls dist/*.whl >/dev/null 2>&1; then
-            echo "released=true" >> "$GITHUB_OUTPUT"
+          if [[ "$DRY_RUN" == true ]]; then
+            make release-preview
           else
-            echo "released=false" >> "$GITHUB_OUTPUT"
+            make release
           fi
+      - name: Attach verified distributions
+        if: steps.semantic.outputs.released == 'true' && !inputs.dry_run
+        env:
+          TAG: ${{ steps.semantic.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/*.whl dist/*.tar.gz
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: steps.semantic.outputs.released == 'true' && !inputs.dry_run
+        with:
+          name: distributions
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
 
-      - name: Publish distribution to PyPI
-        if: steps.dist.outputs.released == 'true' && !inputs.dry_run
-        uses: pypa/gh-action-pypi-publish@release/v1
-
-  republish:
-    name: republish
-    needs: quality
-    if: inputs.republish_tag != ''
+  recover:
+    needs: changes
+    if: inputs.republish_tag && !inputs.dry_run
     runs-on: ubuntu-latest
-    environment:
-      name: release
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Recover published assets from a release on main
+        env:
+          TAG: ${{ inputs.republish_tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor "refs/tags/$TAG" HEAD
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false
+          gh release download "$TAG" --pattern '*.whl' --pattern '*.tar.gz' --dir dist
+          python3 .github/scripts/verify_dist.py "$TAG"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: distributions
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: [release, recover]
+    if: >-
+      !cancelled() && !inputs.dry_run && github.ref == 'refs/heads/main' &&
+      ((needs.release.result == 'success' && needs.release.outputs.released == 'true') ||
+       needs.recover.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
     permissions:
-      contents: read
       id-token: write
     steps:
-      - name: Checkout tag
-        uses: actions/checkout@v6
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          ref: ${{ inputs.republish_tag }}
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
+          name: distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
-          python-version: "3.12"
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v8.1.0
-        with:
-          version: "0.12.5"
-          enable-cache: true
-          cache-suffix: republish
-
-      - name: Sync project with development dependencies
-        run: uv sync --frozen --group dev
-
-      - name: Build wheel and sdist
-        run: make build
-
-      - name: Publish distribution to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+          skip-existing: ${{ needs.recover.result == 'success' }}

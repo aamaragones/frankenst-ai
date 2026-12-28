@@ -14,11 +14,11 @@ from core_ai_examples.components.tools.get_evolution.get_evolution_tool import (
 from core_ai_examples.components.tools.random_movements.random_movements_tool import (
     RandomMovementsTool,
 )
-from tests.support.core_ai_examples_doubles import ToolBindingFakeModel
-from utils.common import (
+from core_ai_examples.utils.common import (
     load_and_clean_text_file,
     resolve_package_resource,
 )
+from tests.support.core_ai_examples_doubles import ToolBindingFakeModel
 
 pytestmark = pytest.mark.unit
 

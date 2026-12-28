@@ -2,7 +2,7 @@ import sys
 
 import pytest
 
-from utils import secrets as secrets_module
+from core_ai_examples.utils import secrets as secrets_module
 
 pytestmark = pytest.mark.unit
 

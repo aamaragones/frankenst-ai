@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=78.1.0"]
+requires = ["setuptools>=80", "setuptools-scm>=9,<11"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "frankstate"
-version = "0.3.0"
+dynamic = ["version"]
 description = "Frank brings order and helps you build complex LLM workflows using scalable, testable, and reusable components."
 license = "MIT"
 readme = { file = "README-pypi.md", content-type = "text/markdown" }
@@ -26,7 +26,13 @@ classifiers = [
 ]
 keywords = ["LLM", "azure", "langgraph", "langchain", "azure-foundry", "unstructured", "multimodal"]
 
-[project.optional-dependencies]
+[project.urls]
+homepage = "https://github.com/aamaragones/frankenst-ai"
+changelog = "https://github.com/aamaragones/frankenst-ai/releases"
+issues = "https://github.com/aamaragones/frankenst-ai/issues"
+repository = "https://github.com/aamaragones/frankenst-ai"
+
+[dependency-groups]
 examples = [
     "langchain>=1.4,<2",
     "langgraph>=1.2.12",
@@ -64,13 +70,6 @@ mcp = [
     "fastmcp>=4,<5",
 ]
 
-[project.urls]
-homepage = "https://github.com/aamaragones/frankenst-ai"
-changelog = "https://github.com/aamaragones/frankenst-ai/blob/main/CHANGELOG.md"
-issues = "https://github.com/aamaragones/frankenst-ai/issues"
-repository = "https://github.com/aamaragones/frankenst-ai"
-
-[dependency-groups]
 lint = [
     "mypy==2.1.0",
     "ruff==0.15.13",
@@ -81,16 +80,39 @@ test = [
     "pytest==9.0.3",
     "pytest-cov==7.1.0",
 ]
+release = [
+    "build==1.4.2",
+    "twine==6.2.0",
+    "python-semantic-release==10.7.0",
+]
 dev = [
     { include-group = "lint" },
     { include-group = "test" },
-    "build==1.4.2",
-    "twine==6.2.0",
+    { include-group = "release" },
 ]
 
 [tool.uv]
 default-groups = ["dev"]
-conflicts = [[{ extra = "databricks" }, { extra = "mcp" }]]
+conflicts = [[{ group = "databricks" }, { group = "mcp" }]]
+
+[tool.semantic_release]
+tag_format = "{version}"
+allow_zero_version = true
+major_on_zero = false
+commit_parser = "release_parser:PackageParser"
+build_command = 'make release-prepare VERSION="$NEW_VERSION"'
+
+[tool.semantic_release.branches.main]
+match = "^main$"
+
+[tool.semantic_release.commit_parser_options]
+allowed_tags = ["feat", "fix", "perf", "refactor", "revert", "docs", "test", "style", "chore", "ci", "build"]
+minor_tags = ["feat"]
+patch_tags = ["fix", "perf", "refactor", "revert", "docs", "test", "style"]
+parse_squash_commits = false
+
+[tool.setuptools_scm]
+fallback_version = "0.0.0"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -119,13 +141,14 @@ convention = "google"
 # D stays off where the 15% comment budget leaves no room for one-line docstrings.
 "tests/**" = ["D"]
 "research/**" = ["D"]
-"src/core_ai_examples/**" = ["D"]
-"src/services/functions/**" = ["D"]
-"src/services/mcp/**" = ["D"]
+"src/core_ai_examples/components/**" = ["D"]
+"src/core_ai_examples/schemas/**" = ["D"]
+"src/core_ai_examples/services/functions/**" = ["D"]
+"src/core_ai_examples/services/mcp/**" = ["D"]
 # Module and class docstrings stay required here; one per method would only restate the name.
-"src/config/**" = ["D102", "D103", "D105"]
-"src/utils/**" = ["D102", "D103", "D105"]
-"src/services/llm/**" = ["D102", "D103", "D105"]
+"src/core_ai_examples/config/**" = ["D102", "D103", "D105"]
+"src/core_ai_examples/utils/**" = ["D102", "D103", "D105"]
+"src/core_ai_examples/services/llm/**" = ["D102", "D103", "D105"]
 ".github/scripts/**" = ["D102", "D103", "D105"]
 "main.py" = ["D102", "D103", "D105"]
 
@@ -144,19 +167,14 @@ allow_redefinition = true
 module = ["langchain_azure_ai.*", "databricks_langchain.*", "fastmcp", "fastmcp.*", "langchain.mcp", "IPython", "IPython.*"]
 ignore_missing_imports = true
 
-# function_app.py is assembled inside the Functions container, where the blueprints
-# are top-level modules; azure.functions ships no types for Blueprint.
+# azure.functions ships no types for Blueprint.
 [[tool.mypy.overrides]]
-module = ["get_evolution_mcptool.*", "indexer_pokeseriex_eventgrid.*", "retriever_pokeseriex_mcptool.*"]
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = ["services.functions.*"]
+module = ["core_ai_examples.services.functions.*"]
 disable_error_code = ["no-untyped-call"]
 
-# fastmcp is absent from the quality env (the `mcp` extra), so its decorators are Any there.
+# fastmcp is absent from the quality env (the `mcp` group), so its decorators are Any there.
 [[tool.mypy.overrides]]
-module = ["services.mcp.*"]
+module = ["core_ai_examples.services.mcp.*"]
 disable_error_code = ["untyped-decorator"]
 
 [tool.pytest.ini_options]
@@ -167,7 +185,7 @@ addopts = "-ra"
 markers = [
     "unit: fast Frankenst-AI contract tests",
     "integration: compiled workflows and packaging flows (wheel build)",
-    "mcp: needs the mcp extra (FastMCP 4 + langchain[mcp]); skipped elsewhere",
+    "mcp: needs the mcp group (FastMCP 4 + langchain[mcp]); skipped elsewhere",
 ]
 
 [tool.coverage.run]
