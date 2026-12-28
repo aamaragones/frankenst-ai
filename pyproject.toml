@@ -44,7 +44,7 @@ examples = [
     "azure-identity",
     # 12.0 changed the model API (no SearchIndex.from_dict, no VectorizedQuery kind=);
     # the AI Search demo cannot be validated against a service here, so it stays on 11.x.
-    "azure-search-documents>=11.6,<12",
+    "azure-search-documents>=11.6,<13",
     "azure-storage-blob",
     "langchain-azure-ai[opentelemetry]",
     # Older releases pin an exporter that imports LogData, gone from opentelemetry-sdk 1.44,
