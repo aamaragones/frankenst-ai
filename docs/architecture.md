@@ -338,14 +338,31 @@ Major-bounded ranges, never `==`: the package introspects LangGraph signatures i
 of hardcoding them, so a LangGraph minor does not need a `frankstate` release, and a
 library that pins exact versions cannot be installed next to anything else.
 The [PEP 735](https://peps.python.org/pep-0735/) dependency groups `examples`,
-`databricks` and `mcp` belong to the checkout. They share `uv.lock` with the SDK
+`azure`, `databricks` and `mcp` belong to the checkout. They share `uv.lock` with the SDK
 and stay out of the wheel's dependency metadata. The [install profiles](examples.md#setup)
-select one of the two incompatible MCP dependency ranges.
+keep cloud SDKs out of local examples. Azure runs on Python 3.13; Databricks uses
+3.12 because Unity Catalog pulls in `databricks-connect` 17.0.x. Only the
+Databricks profile brings in `langchain-classic` transitively.
+
+These minimum versions apply only to the example profiles:
+
+| Profile or component | Direct requirements |
+| --- | --- |
+| Graphs and configuration | `langchain>=1.7.1,<2`, `langgraph>=1.3.6,<2`, `PyYAML>=6.0.5`, `pydantic-settings>=2.16.4` |
+| Oak and notebooks | `requests>=2.34.2`, `langchain-ollama>=1.2.0`, `ipykernel>=7.4.0` |
+| RAG and PDF indexing | `langchain-chroma>=1.2.0`, `Pillow>=13.0.0`, `tenacity>=9.2.1`, `unstructured[pdf]>=0.27.40` |
+| Azure clients and tracing | `azure-keyvault-secrets>=4.12.0`, `azure-identity>=1.27.1`, `azure-storage-blob>=12.31.1`, `langchain-azure-ai[opentelemetry]>=1.4.3`, `azure-monitor-opentelemetry>=1.8.13` |
+| Databricks | `databricks-langchain>=0.23,<1` |
+| MCP | `langchain[mcp]>=1.7.1,<2`, `fastmcp>=4.2.12,<5` |
 
 The examples use `azure-search-documents>=12.1,<13`. The SDK accepts the index
 JSON as a mapping and supplies the vector query discriminator during serialization.
-`azure-functions==1.25.0` supports all tested Python versions (3.12–3.14).
-Version 1.26 requires Python below 3.13, while 2.x requires at least 3.13.
+The Functions container on Python 3.12 uses `azure-functions>=1.26,<2`.
+Python 3.13 and later use `azure-functions>=2.4,<3`.
+
+The local retriever uses LangChain Core's `BaseRetriever` and `BaseStore`.
+Chroma ranks summaries, and each unique parent ID resolves to a JSON document
+on disk. Existing files with a LangChain constructor envelope remain readable.
 
 ## Invariants
 

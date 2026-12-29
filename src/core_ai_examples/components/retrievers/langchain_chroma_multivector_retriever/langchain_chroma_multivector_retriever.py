@@ -1,6 +1,5 @@
 from pathlib import Path
 
-from langchain_classic.retrievers.multi_vector import MultiVectorRetriever
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from langchain_core.retrievers import BaseRetriever
@@ -14,6 +13,7 @@ from core_ai_examples.utils.rag.local_chroma import (
     LOCAL_DOCSTORE_DIRECTORY,
     get_local_retriever_storage,
 )
+from core_ai_examples.utils.rag.parent_documents import MultiVectorRetriever
 
 
 class LangchainChromaMultiVectorRetriever:

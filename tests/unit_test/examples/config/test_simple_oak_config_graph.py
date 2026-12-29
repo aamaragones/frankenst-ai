@@ -154,6 +154,8 @@ def test_simple_oak_config_graph_compiles_and_runs_with_workflow_builder(
     )
 
     compiled = builder.compile()
+    diagram = builder.to_mermaid(compiled)
+    assert "OakLangAgent" in diagram and "OakTools" in diagram
     result = asyncio.run(
         compiled.ainvoke({"messages": [HumanMessage(content="Hi Oak")]})
     )

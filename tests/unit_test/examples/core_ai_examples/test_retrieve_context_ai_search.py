@@ -3,6 +3,7 @@ import asyncio
 import pytest
 from langchain_core.messages import HumanMessage
 
+pytest.importorskip("azure.search.documents", reason="needs the azure group")
 from core_ai_examples.components.nodes.enhancers.retrieve_context_ai_search import (
     RetrieveContextAISearch,
 )

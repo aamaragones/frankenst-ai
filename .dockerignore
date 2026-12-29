@@ -4,6 +4,8 @@
 .idea/
 
 .venv/
+.venv-azure/
+.venv-databricks/
 venv/
 env/
 

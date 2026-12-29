@@ -18,7 +18,9 @@ are in [architecture.md](architecture.md); the model configuration in
 ## Setup
 
 ```bash
-make install-dev    # examples + databricks + dev
+make install-dev    # local examples + dev in .venv
+make install-azure  # optional, separate .venv-azure
+make install-databricks  # optional, separate .venv-databricks
 # Alternatively, for the MCP server and client:
 make install-mcp    # examples + mcp + dev
 cp .env.example .env                            # only the variables your provider needs
@@ -30,16 +32,15 @@ For the providers alone, run `uv sync --frozen --no-default-groups --group examp
 
 | Group | Adds | Combines with |
 | --- | --- | --- |
-| `examples` | the providers `ollama` and `azure_ai`, RAG tooling, notebooks | always |
-| `databricks` | `databricks-langchain`, the `databricks` provider | `examples`; never `mcp` |
-| `mcp` | `langchain[mcp]` (`MCPAdapter`) and FastMCP 4 | `examples`; never `databricks` |
+| `examples` | LangChain 1.7.1+, LangGraph 1.3.6+, Ollama, local RAG and the notebook kernel | base for all profiles |
+| `azure` | Foundry, AI Search, Key Vault, Blob Storage, tracing and Functions | `examples` |
+| `databricks` | `databricks-langchain>=0.23,<1` and Unity Catalog | `examples` |
+| `mcp` | `langchain[mcp]>=1.7.1,<2` (`MCPAdapter`) and `fastmcp>=4.2.12,<5` | `examples` |
 
-`databricks` and `mcp` never share a venv: their `mcp` pins exclude each other, and
-`[tool.uv].conflicts` makes `uv sync` refuse the pair. Since `LLMServices.launch()` builds
-every `launch` key, the shipped yaml keeps them on `ollama`, which both envs carry.
+Choose at most one optional group per environment. Databricks and FastMCP
+require incompatible MCP versions. All profiles share the local examples.
 
-Pick a provider in `src/core_ai_examples/config/config_llms.yaml` under `launch:`. The shipped file
-points at Ollama, so the examples run with no account:
+The shipped `launch` keys point at Ollama, so local examples need no cloud account:
 
 ```bash
 ollama pull gemma4:e4b-it-qat && ollama pull embeddinggemma
@@ -49,14 +50,52 @@ The model names come from the yaml, not from this page: when they diverge the ya
 right. Document processing for the RAG layouts also needs `poppler-utils` and
 `tesseract-ocr` from the system package manager.
 
+## Isolated cloud demos
+
+Select the indicated kernel and run from the repository root with `src` on
+`PYTHONPATH`. Each demo reads the shared YAML and overrides only its in-memory
+launch selection. Live calls require the corresponding credentials and endpoint
+variables below. `make test-azure` and `make test-databricks` run offline.
+
+### Azure Foundry
+
+Use `.venv-azure` (Python 3.13) and Azure's default credential chain.
+
+```python
+from core_ai_examples.config.settings import get_settings
+from core_ai_examples.services.llm.llm_services import LLMServices
+from core_ai_examples.utils.config_loader import read_yaml
+
+config = read_yaml(get_settings().config_llms_file_path)
+config["launch"] = {"model": "azure_ai"}
+model, = LLMServices.launch(config, force_reload=True).require("model")
+print((await model.ainvoke("Name one evolution of Eevee.")).content)
+```
+
+### Databricks Model Serving
+
+Use `.venv-databricks` (Python 3.12 for `databricks-connect` 17.0.x) and
+the Databricks SDK authentication chain.
+
+```python
+from core_ai_examples.config.settings import get_settings
+from core_ai_examples.services.llm.llm_services import LLMServices
+from core_ai_examples.utils.config_loader import read_yaml
+
+config = read_yaml(get_settings().config_llms_file_path)
+config["launch"] = {"model": "databricks"}
+model, = LLMServices.launch(config, force_reload=True).require("model")
+print((await model.ainvoke("Name one evolution of Eevee.")).content)
+```
+
 ## The layouts
 
-| `--layout` | Class | Pattern | Needs |
+| Layout | Class | Pattern | Needs |
 | --- | --- | --- | --- |
 | `simple_oak` | `SimpleOakConfigGraph` | agent + tool loop | `model` |
 | `oak_human_loop` | `OakHumanLoopConfigGraph` | agent + human review before a sensitive tool | `low_model`, a checkpointer at `compile()` |
 | `local_vectorstore_rag` | `LocalVectorstoreAdaptiveRAGConfigGraph` | adaptive RAG over a local Chroma store | `model`, `embeddings` |
-| `ai_search_rag` | `AISearchAdaptiveRAGConfigGraph` | adaptive RAG over Azure AI Search | `model`, `embeddings`, `AZURE_SEARCH_*` |
+| `ai_search_rag` | `AISearchAdaptiveRAGConfigGraph` | adaptive RAG over Azure AI Search | Azure profile, `model`, `embeddings`, `AZURE_SEARCH_*` |
 
 Every layout follows the two-phase contract: `build_runtime()` asks
 `LLMServices.launch().require(...)` for its clients and builds the runnable builders;
@@ -71,16 +110,9 @@ fails `build_runtime()`.
 
 ## Render a layout
 
-`main.py` compiles a layout and prints its Mermaid diagram, which is the fastest way to
-see that a topology is what you meant:
-
-```bash
-python main.py --layout simple_oak
-python main.py --layout oak_human_loop --with-metadata
-```
-
-Constructing the Ollama client does not contact the server, so this works offline.
-The rendered diagrams under `artifacts/layouts/` were produced this way.
+Browse the diagrams in `artifacts/layouts/` or call
+`builder.to_mermaid(builder.compile(), with_metadata=True)` on a configured
+`WorkflowBuilder` to inspect the topology in a notebook.
 
 ## Compile and invoke from code
 

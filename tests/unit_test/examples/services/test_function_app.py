@@ -2,6 +2,7 @@
 
 import pytest
 
+pytest.importorskip("azure.functions", reason="needs the azure group")
 from core_ai_examples.services.functions.function_app import app
 
 

@@ -5,7 +5,6 @@ import io
 import os
 from typing import Any, Literal
 
-from azure.core.exceptions import HttpResponseError
 from langchain_core.language_models import BaseLanguageModel
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
@@ -13,12 +12,21 @@ from langchain_core.runnables import Runnable, RunnableConfig
 from PIL import Image
 from tenacity import (
     retry,
-    retry_if_exception_type,
+    retry_if_exception,
     stop_after_attempt,
     wait_exponential,
 )
 
 Bucket = Literal["texts", "tables"]
+
+
+def _is_azure_http_error(error: BaseException) -> bool:
+    try:
+        from azure.core.exceptions import HttpResponseError
+    except ModuleNotFoundError:
+        return False
+    return isinstance(error, HttpResponseError)
+
 
 _TEXT_TABLE_PROMPT = """
 You are an assistant in charge of summarizing tables and text.
@@ -143,7 +151,7 @@ class UnstructuredPDFIndexerBase:
     @retry(
         wait=wait_exponential(multiplier=1, min=4, max=60),
         stop=stop_after_attempt(5),
-        retry=retry_if_exception_type(HttpResponseError),
+        retry=retry_if_exception(_is_azure_http_error),
         reraise=True,
     )
     def _retry_batch(

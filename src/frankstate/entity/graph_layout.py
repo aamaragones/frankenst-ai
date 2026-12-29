@@ -4,7 +4,6 @@ import inspect
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from types import UnionType
 from typing import Any
 
 from typing_extensions import Format, get_annotations
@@ -135,7 +134,7 @@ class GraphLayout(ABC):
                     raise ValueError(f"layout() overwrote runtime dependency {name!r}")
             self._layout_built = True
 
-    def _filter_attributes(self, expected_type: type | UnionType) -> list[Any]:
+    def _filter_attributes(self, *expected_types: type) -> list[Any]:
         """Discover direct declarations and one level of lists or tuples."""
         self._build_layout()
         runtime = self.runtime or {}
@@ -143,10 +142,12 @@ class GraphLayout(ABC):
         for name, value in vars(self).items():
             if name == "runtime" or name in runtime:
                 continue
-            if isinstance(value, expected_type):
+            if isinstance(value, expected_types):
                 result.append(value)
             elif isinstance(value, (list, tuple)):
-                result.extend(item for item in value if isinstance(item, expected_type))
+                result.extend(
+                    item for item in value if isinstance(item, expected_types)
+                )
         return result
 
     def get_nodes(self) -> list[BaseNode]:
@@ -155,7 +156,7 @@ class GraphLayout(ABC):
 
     def get_edges(self) -> Sequence[SimpleEdge | ConditionalEdge | SequenceEdge]:
         """Return concrete edges for the current layout instance."""
-        return self._filter_attributes(SimpleEdge | ConditionalEdge | SequenceEdge)
+        return self._filter_attributes(SimpleEdge, ConditionalEdge, SequenceEdge)
 
     def get_runnable_builders(self) -> list[RunnableBuilder]:
         """Return runnable builders exposed by the layout.

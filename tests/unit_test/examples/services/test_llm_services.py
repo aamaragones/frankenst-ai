@@ -2,7 +2,6 @@ from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
-from azure.identity import DefaultAzureCredential
 
 import core_ai_examples.config.settings as settings_module
 from core_ai_examples.services.llm import llm_services as llms_module
@@ -196,6 +195,7 @@ def test_build_runtime_resolves_secrets_through_settings(
 def test_azure_ai_uses_default_credential_without_api_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    identity = pytest.importorskip("azure.identity", reason="needs the azure group")
     chat_factory = CaptureFactory()
     _patch_provider_classes(monkeypatch, "_azure_ai_classes", chat_factory)
     config = {
@@ -208,7 +208,7 @@ def test_azure_ai_uses_default_credential_without_api_key(
     runtime = LLMServices.build_runtime(config)
 
     kwargs = _kwargs(runtime.model)
-    assert isinstance(kwargs["credential"], DefaultAzureCredential)
+    assert isinstance(kwargs["credential"], identity.DefaultAzureCredential)
     assert "use_responses_api" not in kwargs
 
 

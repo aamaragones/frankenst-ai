@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any
 
 from langchain_chroma.vectorstores import Chroma
-from langchain_classic.storage import LocalFileStore, create_kv_docstore
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseLanguageModel
@@ -19,6 +18,7 @@ from core_ai_examples.utils.common import (
 from core_ai_examples.utils.rag.langchain_unstructured_indexer import (
     LangChainMultiVectorDocumentIndexer,
 )
+from core_ai_examples.utils.rag.parent_documents import FileDocumentStore
 
 LOCAL_CHROMA_COLLECTION_NAME = "local_pokemon_collection"
 LOCAL_DOC_ID_KEY = "doc_id"
@@ -65,7 +65,7 @@ def create_local_docstore(
         get_default_local_docstore_directory,
     )
     directory.mkdir(parents=True, exist_ok=True)
-    return create_kv_docstore(LocalFileStore(str(directory)))
+    return FileDocumentStore(directory)
 
 
 def create_local_vectorstore(

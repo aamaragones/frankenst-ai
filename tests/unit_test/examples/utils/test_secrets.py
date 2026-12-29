@@ -26,6 +26,8 @@ def test_without_a_vault_a_missing_secret_says_where_to_set_it() -> None:
 def test_with_a_vault_the_kebab_case_twin_is_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    pytest.importorskip("azure.core.exceptions", reason="needs the azure group")
+
     class _Client:
         def __init__(self) -> None:
             self.asked: list[str] = []

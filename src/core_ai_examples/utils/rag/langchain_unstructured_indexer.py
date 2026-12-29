@@ -4,12 +4,12 @@ import os
 import uuid
 from typing import Any
 
-from langchain_classic.retrievers.multi_vector import MultiVectorRetriever
 from langchain_core.documents import Document
 from langchain_core.language_models import BaseLanguageModel
 from langchain_core.stores import BaseStore, InMemoryStore
 from langchain_core.vectorstores import VectorStore
 
+from core_ai_examples.utils.rag.parent_documents import MultiVectorRetriever
 from core_ai_examples.utils.rag.unstructured_pdf_indexer import (
     UnstructuredPDFIndexerBase,
 )

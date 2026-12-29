@@ -35,40 +35,40 @@ repository = "https://github.com/aamaragones/frankenst-ai"
 
 [dependency-groups]
 examples = [
-    "langchain>=1.4,<2",
-    "langgraph>=1.3,<2",
-    "PyYAML",
-    "pydantic-settings",
-    "requests",
+    "langchain>=1.7.1,<2",
+    "langgraph>=1.3.6,<2",
+    "PyYAML>=6.0.5",
+    "pydantic-settings>=2.16.4",
+    "requests>=2.34.2",
+    "langchain-ollama>=1.2.0",
+    "langchain-chroma>=1.2.0",
+    "Pillow>=13.0.0",
+    "tenacity>=9.2.1",
+    "unstructured[pdf]>=0.27.40",
+    "ipykernel>=7.4.0",
+]
+azure = [
     # 1.26 requires Python <3.13 and 2.x requires >=3.13.
-    "azure-functions==1.25.0",
-    "azure-keyvault-secrets",
-    "azure-identity",
+    "azure-functions>=1.26,<2; python_version < '3.13'",
+    "azure-functions>=2.4,<3; python_version >= '3.13'",
+    "azure-keyvault-secrets>=4.12.0",
+    "azure-identity>=1.27.1",
     # 12.x loads REST models from mappings and sets VectorizedQuery.kind itself.
     "azure-search-documents>=12.1,<13",
-    "azure-storage-blob",
-    "langchain-azure-ai[opentelemetry]",
+    "azure-storage-blob>=12.31.1",
+    "langchain-azure-ai[opentelemetry]>=1.4.3",
     # Older releases pin an exporter that imports LogData, gone from opentelemetry-sdk 1.44,
     # so the Azure tracer fails to import; 1.8.10 pins a matching exporter and sdk.
-    "azure-monitor-opentelemetry>=1.8.10",
-    "langchain-ollama",
-    "langchain-chroma",
-    "langchain-classic",
-    "Pillow",
-    "tenacity",
-    "unstructured[pdf]",
-    "ipykernel",
-    "ipywidgets",
-    "matplotlib",
+    "azure-monitor-opentelemetry>=1.8.13",
 ]
 # `databricks` and `mcp` cannot share a venv: databricks-langchain's adapters pin mcp<2
 # and FastMCP 4 needs mcp>=2. `[tool.uv].conflicts` makes uv refuse the pair.
 databricks = [
-    "databricks-langchain>=0.20,<1",
+    "databricks-langchain>=0.23,<1",
 ]
 mcp = [
-    "langchain[mcp]>=1.4,<2",
-    "fastmcp>=4,<5",
+    "langchain[mcp]>=1.7.1,<2",
+    "fastmcp>=4.2.12,<5",
 ]
 
 lint = [
@@ -94,7 +94,7 @@ dev = [
 
 [tool.uv]
 default-groups = ["dev"]
-conflicts = [[{ group = "databricks" }, { group = "mcp" }]]
+conflicts = [[{ group = "databricks" }, { group = "mcp" }, { group = "azure" }]]
 
 [tool.semantic_release]
 tag_format = "{version}"
@@ -151,7 +151,8 @@ convention = "google"
 "src/core_ai_examples/utils/**" = ["D102", "D103", "D105"]
 "src/core_ai_examples/services/llm/**" = ["D102", "D103", "D105"]
 ".github/scripts/**" = ["D102", "D103", "D105"]
-"main.py" = ["D102", "D103", "D105"]
+# Reserved entry point; restore the module docstring check when implemented.
+"main.py" = ["D100"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -165,13 +166,13 @@ warn_redundant_casts = true
 allow_redefinition = true
 
 [[tool.mypy.overrides]]
-module = ["langchain_azure_ai.*", "databricks_langchain.*", "fastmcp", "fastmcp.*", "langchain.mcp", "IPython", "IPython.*"]
+module = ["azure.*", "langchain_azure_ai.*", "databricks_langchain.*", "fastmcp", "fastmcp.*", "langchain.mcp", "IPython", "IPython.*"]
 ignore_missing_imports = true
 
-# azure.functions ships no types for Blueprint.
+# Blueprint is untyped; its decorators are also absent outside the Azure profile.
 [[tool.mypy.overrides]]
 module = ["core_ai_examples.services.functions.*"]
-disable_error_code = ["no-untyped-call"]
+disable_error_code = ["no-untyped-call", "untyped-decorator"]
 
 # fastmcp is absent from the quality env (the `mcp` group), so its decorators are Any there.
 [[tool.mypy.overrides]]

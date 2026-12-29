@@ -1,7 +1,7 @@
 # One runtime per `launch` key: `launch.<kind>: <provider>` plus `<provider>.<kind>`
 # holding the constructor kwargs. `{secret: NAME}` leaves resolve through settings
 # (env, then .env, then Key Vault when AZURE_KEY_VAULT_NAME names one). `embeddings` or `*_embeddings` builds the provider's
-# embeddings class; any other name builds its chat class. Use make install-dev for Databricks.
+# embeddings class; any other name builds its chat class. Use make install-azure or install-databricks for cloud demos.
 
 ollama:
   model:
@@ -20,8 +20,7 @@ azure_ai:
     model:
       secret: AZURE_INFERENCE_MODEL_NAME
     temperature: 0
-    # Not every Foundry region serves /v1/responses yet; opt in per deployment.
-    use_responses_api: false
+    use_responses_api: true
   embeddings:
     endpoint:
       secret: AZURE_EMBEDDINGS_ENDPOINT
@@ -33,9 +32,6 @@ databricks:
     model:
       secret: DATABRICKS_LLM_ENDPOINT
     use_ai_gateway: true
-    # Reasoning endpoints reject function tools on /v1/chat/completions, so the
-    # tool-calling agent needs this route. Structured output branches on it
-    # (StructuredGradeDocument); nothing here streams tokens, so no delta parser.
     use_responses_api: true
     max_tokens: 1024
   low_model:

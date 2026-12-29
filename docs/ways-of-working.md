@@ -24,9 +24,11 @@ the distribution participate in version selection.
 Install `uv`, GNU Make and `actionlint` 1.7.9. `make help` lists the local targets.
 
 ```bash
-make install-dev     # the quality env (examples + databricks)
+make install-dev     # local examples and quality checks
+make install-azure test-azure              # separate .venv-azure
+make install-databricks test-databricks    # separate .venv-databricks
 make ci              # workflow checks, release tests, quality, coverage, audit and build
-make install-mcp     # the MCP env (examples + mcp); replaces the Databricks profile
+make install-mcp     # add MCP to the local examples environment
 make type test-mcp   # what the mcp job runs there
 make test-frankstate # the published slice only
 make hooks           # install pre-commit; make pre-commit runs every hook over the tree

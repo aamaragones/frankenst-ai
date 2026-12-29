@@ -3,6 +3,8 @@ from typing import Any, cast
 from unittest.mock import Mock
 
 import pytest
+
+pytest.importorskip("azure.search.documents", reason="needs the azure group")
 from azure.search.documents.indexes import SearchIndexClient
 
 from core_ai_examples.components.retrievers.ai_search_multivector_retriever.ai_search_multivector_retriever import (

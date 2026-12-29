@@ -130,6 +130,8 @@ celerybeat.pid
 # Environments
 .env
 .venv
+.venv-azure/
+.venv-databricks/
 env/
 venv/
 ENV/

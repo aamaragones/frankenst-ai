@@ -25,8 +25,21 @@ help: ## Show every target
 install: ## Sync the venv with the locked runtime dependencies
 	uv sync --frozen --no-default-groups
 
-install-dev: ## Sync the quality env: examples, databricks and dev groups
-	uv sync --frozen --group examples --group databricks --group dev
+install-dev: ## Sync local examples and dev tools without cloud providers
+	uv sync --frozen --group examples --group dev
+
+.PHONY: install-azure install-databricks test-azure test-databricks
+install-azure: ## Create an isolated Azure demo kernel
+	UV_PROJECT_ENVIRONMENT=.venv-azure uv sync --frozen --python 3.13 --group examples --group azure
+
+install-databricks: ## Unity Catalog requires the Python 3.12 connector
+	UV_PROJECT_ENVIRONMENT=.venv-databricks uv sync --frozen --python 3.12 --group examples --group databricks
+
+test-azure test-databricks: test-%:
+	uv pip check --python .venv-$*/bin/python
+	.venv-$*/bin/python -c "import $(if $(filter azure,$*),langchain_azure_ai.chat_models,databricks_langchain)"
+	.venv-$*/bin/python -m mypy
+	.venv-$*/bin/python -m pytest -q
 
 install-mcp: ## Sync the MCP env: examples, mcp (FastMCP 4) and dev groups
 	uv sync --frozen --group examples --group mcp --group dev
@@ -88,7 +101,7 @@ comment-ratio: ## Fail when '#' comment lines exceed COMMENT_RATIO_MAX of a file
 	uv run python .github/scripts/comment_ratio.py --max $(COMMENT_RATIO_MAX) --report-only src/frankstate src main.py .github/scripts
 
 yaml-check: ## Fail on any .yml file (house rule: .yaml)
-	@BAD=$$(find . -name '*.yml' -not -path './.venv/*' -not -path './node_modules/*' -not -path './.git/*'); \
+	@BAD=$$(find . -name '*.yml' -not -path './.venv/*' -not -path './.venv-azure/*' -not -path './.venv-databricks/*' -not -path './node_modules/*' -not -path './.git/*'); \
 	test -z "$$BAD" || { echo "Use .yaml, not .yml:"; echo "$$BAD"; exit 1; }
 
 audit: ## pip-audit over the locked runtime dependencies (AUDIT_IGNORE lists accepted advisories)

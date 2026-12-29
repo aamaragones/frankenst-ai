@@ -19,7 +19,7 @@ jobs:
   - template: run-docker-tests.yaml
     parameters:
       capability: ${{ parameters.capability }}
-      uv_sync_args: '--group dev --group examples'
+      uv_sync_args: '--group dev --group examples --group azure'
       pytest_mark_expression: 'unit or integration'
 
   - job: BuildImage
