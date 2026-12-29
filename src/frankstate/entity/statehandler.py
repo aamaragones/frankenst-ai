@@ -124,8 +124,9 @@ class StateEnhancer(_ConfiguredHandler, ABC):
     ):
         """Return a partial update, a `Command`, or `None` for no update.
 
-        A mapping is merged by LangGraph into the current state and its keys must
-        fit the graph state schema; a `Command` also routes.
+        Return a dictionary for structured updates. The Mapping annotation
+        accommodates TypedDict overrides. LangGraph validates the actual value
+        and can reject other mapping implementations.
 
         Concrete enhancers may be implemented as synchronous (`def enhance`)
         or asynchronous (`async def enhance`) handlers depending on whether

@@ -170,7 +170,7 @@ flowchart TD
 | `SimpleNode(enhancer=...)` | `StateEnhancer.enhance` | Partial update, `Command` or `None` | Run `action` and apply reducers |
 | `NativeNode(name=..., action=...)` | Original callable, runnable or compiled subgraph | Native result | Preserve identity, injection and subgraph discovery |
 | `CommandNode(commander=...)` | `StateCommander.command` | `Command` | Run `action`, apply `update` and follow `goto` |
-| `ConditionalEdge(evaluator=...)` | `StateEvaluator.evaluate` or routing function | Key, multiple keys or `Send` | Run `path` and resolve destinations |
+| `ConditionalEdge(evaluator=...)` | `StateEvaluator.evaluate`, routing function or `Runnable` | Key, multiple keys or `Send` | Run `path` and resolve destinations |
 | `ToolGraphNode(tool_node=...)` | Original `ToolNode` | Tool results | Run the supplied `action` |
 | `SimpleEdge(start_key, end_key)` | Direct connection | One edge or join | Schedule the target after all sources finish |
 | `SequenceEdge(nodes)` | Ordered node declarations | One static edge per adjacent pair | Schedule each successor |
@@ -191,8 +191,9 @@ Handlers can declare `required_state_keys = ("question",)` and layouts can
 call `Handler.validate_state_keys(available_keys)` against known input keys.
 The default tuple is empty. A graph schema alone cannot determine inputs from
 `Send`, private channels, subgraphs or node-specific schemas. Check optional
-values at invocation. Enhancers may return `Mapping[str, Any]`, `Command`,
-`None` or an awaitable of these. LangGraph validates the actual update.
+values at invocation. Enhancers may return dictionaries, `Command`, `None`
+or an awaitable of these. `Mapping[str, Any]` allows `TypedDict` overrides.
+LangGraph validates the actual update and may reject mappings such as `UserDict`.
 
 Type checkers infer state, context, input and output from the supplied `StateGraph`
 and preserve them on `builder.compile()` without explicit builder type arguments.
@@ -216,7 +217,7 @@ target alongside `c`. End the sequence at `b` for exclusive routing.
 ### Routing and visualization
 
 `ConditionalEdge(source, evaluator, path_map=None, **kwargs)` accepts positional or named
-arguments, just like `SimpleEdge`. The manager passes the function or bound method
+arguments, just like `SimpleEdge`. The manager passes the function, bound method or runnable
 directly to `add_conditional_edges`. Map semantic keys to nodes with a dictionary,
 list possible destination names, or omit the map to let LangGraph infer a
 `Literal` return type. Return a list to select multiple targets, or `Send`
@@ -311,7 +312,7 @@ reserving `node` and `action` in forwarded options.
 
 Edges pass options directly to LangGraph. During assembly, `add_edge()` and
 `add_conditional_edges()` reject unknown keywords and duplicate arguments such
-as `path`. `ConditionalEdge` checks that the resolved path is callable when
+as `path`. `ConditionalEdge` checks that the resolved path is callable or a `Runnable` when
 the edge is declared. Edges are ordinary objects with identity equality. Construct
 a new edge to change endpoints while forwarding `**edge.kwargs` as needed.
 

@@ -1,5 +1,6 @@
 """Concrete handler signatures exercised by strict mypy and LangGraph."""
 
+from collections import UserDict
 from collections.abc import Callable
 from typing import NotRequired, TypedDict
 
@@ -17,6 +18,13 @@ class Normalize(StateEnhancer):
 
     def enhance(self, state: Text) -> Text:
         return {"text": state["text"].strip()}
+
+
+class MappingUpdate(StateEnhancer):
+    """A statically compatible mapping that LangGraph rejects at runtime."""
+
+    def enhance(self, state: dict[str, int]) -> UserDict[str, int]:
+        return UserDict(result=state["value"])
 
 
 class Uppercase(StateEnhancer):

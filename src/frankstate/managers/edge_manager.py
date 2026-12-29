@@ -4,6 +4,8 @@ import logging
 from collections.abc import Callable, Hashable, Iterable
 from typing import Any
 
+from langchain_core.runnables import Runnable
+
 from frankstate.entity.edge import ConditionalEdge, SequenceEdge, SimpleEdge
 
 
@@ -78,14 +80,18 @@ class EdgeManager:
         self,
     ) -> tuple[
         tuple[
-            tuple[str, Callable[..., Any], dict[Hashable, str] | list[str] | None],
+            tuple[
+                str,
+                Callable[..., Any] | Runnable[Any, Any],
+                dict[Hashable, str] | list[str] | None,
+            ],
             dict[str, Any],
         ],
         ...,
     ]:
         """Return ordered tuples for `StateGraph.add_conditional_edges()`.
 
-        The evaluator callable may be synchronous or asynchronous.
+        Preserve the original callable or runnable for native dispatch.
         """
         return tuple(
             ((edge.source, edge.path, edge.path_map), dict(edge.kwargs))

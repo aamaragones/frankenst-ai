@@ -85,7 +85,7 @@ flowchart TD
 |---|---|---|
 | `SimpleNode(enhancer=...)` | `StateEnhancer.enhance()` produces a state update. | `add_node()` receives the method as `action`. |
 | `CommandNode(commander=...)` | `StateCommander.command()` returns a `Command` with routing and optional updates. | `add_node()` receives the method as `action`; LangGraph applies `update` and `goto`. |
-| `ConditionalEdge(evaluator=...)` | A routing function or `StateEvaluator.evaluate()` returns a decision. | `add_conditional_edges()` receives the original path and optional `path_map`. |
+| `ConditionalEdge(evaluator=...)` | A function, `Runnable` or `StateEvaluator.evaluate()` returns a decision. | `add_conditional_edges()` receives the original path and optional `path_map`. |
 | `NativeNode(name=..., action=...)` | Supply a callable, runnable or compiled subgraph. | `add_node()` receives the original action. |
 | `ToolGraphNode(tool_node=...)` | The layout provides a `ToolNode`. | `add_node()` receives the original `ToolNode` as `action`. |
 | `SimpleEdge(start_key=..., end_key=...)` | The layout connects nodes or declares a join. | `add_edge()` waits for every source in a list. |
@@ -228,7 +228,10 @@ For an exclusive choice, end the sequence at `grade` and route from there.
 ## Routing and joins
 
 `ConditionalEdge(source, evaluator, path_map=None, **kwargs)` accepts positional or named
-arguments. Pass a `StateEvaluator` or a synchronous or asynchronous function.
+arguments. Pass a `StateEvaluator`, a synchronous or asynchronous function, or a
+LangChain `Runnable`. For example, `RunnableLambda(route, name="decision")`
+preserves the branch name. With LangGraph 1.3.6, supply both `route` and
+`afunc=async_route` for a lambda with an asynchronous implementation.
 Omit `path_map` when the evaluator returns node names directly.
 
 Nodes, `SimpleEdge` and `ConditionalEdge` accept additional named options declared by the installed
@@ -267,7 +270,9 @@ source need distinct function names; see the
 
 `frankstate` keeps the official LangGraph execution model:
 
-- `StateEnhancer` supports partial updates, `Command` and `None`, synchronously or asynchronously.
+- `StateEnhancer` supports dictionary updates (including `TypedDict`), `Command`
+  and `None`, synchronously or asynchronously. LangGraph can reject other
+  mappings such as `UserDict` for structured state.
 - `StateEvaluator` wraps the callable used by conditional edges.
 - `StateCommander` wraps nodes that return official LangGraph `Command` objects.
 

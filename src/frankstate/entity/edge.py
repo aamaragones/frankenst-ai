@@ -4,6 +4,8 @@ from collections.abc import Callable, Hashable, Sequence
 from itertools import pairwise
 from typing import Any
 
+from langchain_core.runnables import Runnable
+
 from frankstate.entity.node import BaseNode
 from frankstate.entity.statehandler import StateEvaluator
 
@@ -38,27 +40,28 @@ class SequenceEdge:
 
 
 class ConditionalEdge:
-    """Route using an evaluator or function and an optional LangGraph map."""
+    """Route using an evaluator, function or runnable and an optional map."""
 
     def __init__(
         self,
         source: str,
-        evaluator: StateEvaluator | Callable[..., Any],
+        evaluator: StateEvaluator | Callable[..., Any] | Runnable[Any, Any],
         path_map: dict[Hashable, str] | list[str] | None = None,
         **kwargs: Any,
     ) -> None:
         """Bind the routing handler and store options for add_conditional_edges."""
         self.evaluator = evaluator
-        if not callable(self.path):
+        path = self.path
+        if not callable(path) and not isinstance(path, Runnable):
             raise TypeError(
-                "ConditionalEdge requires a callable or StateEvaluator.evaluate"
+                "ConditionalEdge requires a callable, Runnable or StateEvaluator.evaluate"
             )
         self.source = source
         self.path_map = path_map
         self.kwargs = kwargs
 
     @property
-    def path(self) -> Callable[..., Any]:
+    def path(self) -> Callable[..., Any] | Runnable[Any, Any]:
         """Preserve the original routing signature for LangGraph."""
         if isinstance(self.evaluator, StateEvaluator):
             return self.evaluator.evaluate
