@@ -3,7 +3,7 @@
 **Frankenst-AI** is a modular, scalable structure for LangGraph, built on design
 patterns rather than a new runtime. Nodes, conditional edges, command routing and LCEL
 builders are independent, reusable contracts; a declarative `GraphLayout` wires them;
-`WorkflowBuilder` compiles the result into an official LangGraph graph.
+`WorkflowBuilder` registers the layout on a `StateGraph` supplied by the caller.
 
 The published package is **`frankstate`** (`src/frankstate/`). Everything else in this
 repository, the layouts, components, model services and Azure integrations, is one
@@ -12,7 +12,7 @@ concrete way to consume it and is not part of the wheel.
 ## Install
 
 ```bash
-pip install frankstate            # the package only; API notes in README-pypi.md
+uv add frankstate                 # the package only; API notes in README-pypi.md
 ```
 
 ```bash

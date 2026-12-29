@@ -1,6 +1,7 @@
-from typing import cast
+from typing import ClassVar
 
 import pytest
+from langgraph.graph import END
 
 from frankstate.entity.edge import SimpleEdge
 from frankstate.entity.graph_layout import GraphLayout
@@ -39,8 +40,8 @@ class OrderedLayout(GraphLayout):
             name="second_node",
             metadata={"tags": ["second"]},
         )
-        self.FIRST_EDGE = SimpleEdge(node_source="first_node", node_path="second_node")
-        self.SECOND_EDGE = SimpleEdge(node_source="second_node", node_path="END")
+        self.FIRST_EDGE = SimpleEdge(start_key="first_node", end_key="second_node")
+        self.SECOND_EDGE = SimpleEdge(start_key="second_node", end_key=END)
 
 
 @pytest.mark.unit
@@ -120,10 +121,7 @@ def test_getters_preserve_order_and_build_once() -> None:
     assert layout.runtime_calls == 1
     assert layout.layout_calls == 1
     assert [node.name for node in nodes] == ["first_node", "second_node"]
-    assert [(edge.node_source, cast(SimpleEdge, edge).node_path) for edge in edges] == [
-        ("first_node", "second_node"),
-        ("second_node", "END"),
-    ]
+    assert edges == [layout.FIRST_EDGE, layout.SECOND_EDGE]
     assert builders == [layout.PRIMARY_BUILDER, layout.SECONDARY_BUILDER]
 
 
@@ -142,3 +140,77 @@ def test_get_runnable_builder_rejects_unknown_name() -> None:
 
     with pytest.raises(KeyError, match="does not expose a RunnableBuilder"):
         layout.get_runnable_builder("MISSING_BUILDER")
+
+
+@pytest.mark.unit
+def test_runtime_keys_use_only_annotation_names() -> None:
+    class Parent(GraphLayout):
+        setting: str
+        token: ClassVar[str]
+
+    class Child(Parent):
+        setting: ClassVar[str] = "shared"
+        token: str
+        label: "ClassVar[str]" = "constant"
+        option = 1
+
+        def build_runtime(self):
+            return {"token": "local", "setting": "custom", "label": "instance"}
+
+        def layout(self):
+            pass
+
+    layout = Child()
+    assert layout.get_nodes() == []
+    assert layout.token == "local"
+    assert layout.setting == "custom"
+    assert layout.label == "instance"
+    assert layout.option == 1
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "name",
+    [
+        "layout",
+        "runtime",
+        "_layout_built",
+        "_runtime_built",
+        "logger",
+        "get_nodes",
+        "setting",
+    ],
+)
+def test_reserved_fields_fail_before_runtime(name):
+    class Invalid(OrderedLayout):
+        @property
+        def setting(self):
+            return 1
+
+    Invalid.__annotations__ = {name: str}
+    layout = Invalid()
+    with pytest.raises(ValueError, match=f"{name} is reserved"):
+        layout.get_edges()
+    assert layout.runtime_calls == 0
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "invalid", [{1: "bad"}, {"first": 1, "edge": SimpleEdge("x", END)}]
+)
+def test_runtime_rejects_invalid_values_before_projection(invalid):
+    class Invalid(GraphLayout):
+        first: int
+        edge: SimpleEdge
+
+        def build_runtime(self):
+            return invalid
+
+        def layout(self):
+            pytest.fail("unexpected layout")
+
+    layout = Invalid()
+    with pytest.raises(TypeError, match="strings|edge must be declared"):
+        layout.get_edges()
+    assert layout.runtime is None
+    assert not hasattr(layout, "first")

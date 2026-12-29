@@ -58,7 +58,7 @@ def test_internal_dependency_groups_do_not_trigger_releases(group):
     ("before", "after", "expected"),
     [
         ("line-length = 88", "line-length = 90", False),
-        ("langgraph>=1.2,<2", "langgraph>=1.3,<2", True),
+        ("langgraph>=1.3,<2", "langgraph>=1.4,<2", True),
         ("py.typed", "data.json", True),
     ],
 )

@@ -50,13 +50,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--with-metadata", action="store_true")
     args = parser.parse_args(argv)
 
+    from langgraph.graph import StateGraph
+
     from core_ai_examples.utils.logger import configure_logging
     from frankstate import WorkflowBuilder
 
     configure_logging()
     layout_cls, state_schema = _resolve(args.layout)
-    builder = WorkflowBuilder(config=layout_cls, state_schema=state_schema)
-    print(builder.to_mermaid(with_metadata=args.with_metadata))
+    builder = WorkflowBuilder(
+        layout=layout_cls, workflow=StateGraph(state_schema=state_schema)
+    )
+    print(builder.to_mermaid(builder.compile(), with_metadata=args.with_metadata))
     return 0
 
 

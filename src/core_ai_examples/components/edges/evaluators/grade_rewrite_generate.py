@@ -1,8 +1,6 @@
-from typing import Any, Literal, cast
+from typing import Literal
 
-from langchain_core.messages import AnyMessage
-from pydantic import BaseModel
-
+from core_ai_examples.schemas.stategraph.ragstategraph import RAGState
 from frankstate.entity.statehandler import StateEvaluator
 
 
@@ -21,10 +19,7 @@ class GradeRewriteGenerate(StateEvaluator):
             retrieval attempt
     """
 
-    async def evaluate(
-        self, state: list[AnyMessage] | dict[str, Any] | BaseModel
-    ) -> Literal["generate", "rewrite"]:
-        state = cast(dict[str, Any], state)
+    async def evaluate(self, state: RAGState) -> Literal["generate", "rewrite"]:
         runnable = self.runnable
         if runnable is None:
             raise TypeError(

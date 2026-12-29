@@ -1,7 +1,6 @@
-from typing import Any, cast
+from typing import Any
 
-from langchain_core.messages import AIMessage, AnyMessage
-from pydantic import BaseModel
+from langgraph.graph import MessagesState
 
 from frankstate.entity.statehandler import StateEnhancer
 
@@ -17,17 +16,13 @@ class SimpleMessagesInvoke(StateEnhancer):
           append it to the running conversation state.
     """
 
-    def enhance(
-        self, state: list[AnyMessage] | dict[str, Any] | BaseModel
-    ) -> dict[str, Any]:
-        state = cast(dict[str, Any], state)
+    def enhance(self, state: MessagesState) -> dict[str, Any]:
         runnable = self.runnable
         if runnable is None:
             raise TypeError(
                 "SimpleMessagesInvoke requires a runnable_builder at initialization time"
             )
 
-        messages = cast(AIMessage, state["messages"])
-        response = runnable.invoke(messages)
+        response = runnable.invoke(state["messages"])
         # We return a list, because this will get added to the existing list
         return {"messages": [response]}

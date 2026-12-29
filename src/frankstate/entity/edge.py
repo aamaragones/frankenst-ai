@@ -1,39 +1,65 @@
-"""Edge wrapper definitions consumed by GraphLayout and EdgeManager."""
+"""Connections declared by a graph layout."""
 
-from collections.abc import Hashable
-from typing import Literal
+from collections.abc import Callable, Hashable, Sequence
+from itertools import pairwise
+from typing import Any
 
+from frankstate.entity.node import BaseNode
 from frankstate.entity.statehandler import StateEvaluator
 
 
-class BaseEdge:
-    """Base edge definition storing the source node name."""
+class SimpleEdge:
+    """Connect a node, or wait for all nodes in a list, before running end_key."""
 
-    def __init__(self, node_source: str | Literal["START", "END"]):
-        self.node_source = node_source
+    def __init__(self, start_key: str | list[str], end_key: str, **kwargs: Any) -> None:
+        """Store the endpoints and any additional native add_edge options."""
+        self.start_key = start_key
+        self.end_key = end_key
+        self.kwargs = kwargs
 
 
-class SimpleEdge(BaseEdge):
-    """Static edge definition used with StateGraph.add_edge."""
+class SequenceEdge:
+    """Connect adjacent node declarations in a fixed order."""
+
+    def __init__(self, nodes: Sequence[BaseNode]) -> None:
+        if not isinstance(nodes, Sequence) or isinstance(nodes, str | bytes):
+            raise TypeError("SequenceEdge requires an ordered sequence of nodes")
+        self.nodes = tuple(nodes)
+        if len(self.nodes) < 2:
+            raise ValueError("SequenceEdge requires at least two nodes")
+        if not all(isinstance(node, BaseNode) for node in self.nodes):
+            raise TypeError("SequenceEdge expects BaseNode instances")
+        if len({node.name for node in self.nodes}) != len(self.nodes):
+            raise ValueError("SequenceEdge requires distinct node names")
+
+    def expand(self) -> list[SimpleEdge]:
+        """Return one static connection for each adjacent pair."""
+        return [SimpleEdge(a.name, b.name) for a, b in pairwise(self.nodes)]
+
+
+class ConditionalEdge:
+    """Route using an evaluator or function and an optional LangGraph map."""
 
     def __init__(
         self,
-        node_source: str | Literal["START", "END"],
-        node_path: str | Literal["START", "END"],
-    ):
-        super().__init__(node_source)
-        self.node_path = node_path
-
-
-class ConditionalEdge(BaseEdge):
-    """Conditional edge definition used with StateGraph.add_conditional_edges."""
-
-    def __init__(
-        self,
-        node_source: str | Literal["START", "END"],
-        map_dict: dict[Hashable, str | Literal["START", "END"]],
-        evaluator: StateEvaluator,
-    ):
-        super().__init__(node_source)
-        self.map_dict = map_dict
+        source: str,
+        evaluator: StateEvaluator | Callable[..., Any],
+        path_map: dict[Hashable, str] | list[str] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """Bind the routing handler and store options for add_conditional_edges."""
         self.evaluator = evaluator
+        if not callable(self.path):
+            raise TypeError(
+                "ConditionalEdge requires a callable or StateEvaluator.evaluate"
+            )
+        self.source = source
+        self.path_map = path_map
+        self.kwargs = kwargs
+
+    @property
+    def path(self) -> Callable[..., Any]:
+        """Preserve the original routing signature for LangGraph."""
+        if isinstance(self.evaluator, StateEvaluator):
+            return self.evaluator.evaluate
+        return self.evaluator

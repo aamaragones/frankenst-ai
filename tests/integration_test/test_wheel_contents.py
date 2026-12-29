@@ -47,10 +47,11 @@ def test_wheel_contains_only_frankstate(tmp_path: Path) -> None:
         headers = BytesParser().parsebytes(wheel.read(metadata))
 
     assert not headers.get_all("Provides-Extra")
-    assert {Requirement(dep).name for dep in headers.get_all("Requires-Dist", [])} == {
-        "langchain-core",
-        "langgraph",
-        "pydantic",
+    assert {Requirement(dep) for dep in headers.get_all("Requires-Dist", [])} == {
+        Requirement("langchain-core>=1.6,<2"),
+        Requirement("langgraph>=1.3,<2"),
+        Requirement("pydantic>=2.13,<3"),
+        Requirement("typing-extensions>=4.14.1"),
     }
     assert _top_level_packages(names) == {"frankstate"}
     assert "frankstate/py.typed" in names

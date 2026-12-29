@@ -1,19 +1,29 @@
 """State handler contracts: evaluators, enhancers and commanders."""
 
-import inspect
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Hashable
-from typing import Any
+from collections.abc import Awaitable, Hashable, Iterable, Mapping, Sequence
+from typing import Any, ClassVar
 
-from langchain_core.messages import AnyMessage
 from langchain_core.runnables import Runnable
 from langgraph.types import Command
-from pydantic import BaseModel
+from typing_extensions import Format, get_annotations
 
 from frankstate.entity.runnable_builder import RunnableBuilder
 
 
-class _ConfiguredHandler:
+class _StateHandler:
+    required_state_keys: ClassVar[tuple[str, ...]] = ()
+
+    @classmethod
+    def validate_state_keys(cls, available_keys: Iterable[str]) -> None:
+        if not cls.required_state_keys:
+            return
+        missing = set(cls.required_state_keys).difference(available_keys)
+        if missing:
+            raise ValueError(f"{cls.__name__} requires state keys {sorted(missing)}")
+
+
+class _ConfiguredHandler(_StateHandler):
     """A built runnable plus the keyword arguments the subclass declares by annotation."""
 
     def __init__(
@@ -21,20 +31,28 @@ class _ConfiguredHandler:
         runnable_builder: RunnableBuilder | None = None,
         **kwargs: Any,
     ):
-        self.runnable: Runnable[Any, Any] | None = (
-            runnable_builder.get() if runnable_builder else None
-        )
+        reserved_names = {
+            "runnable",
+            "enhance",
+            "evaluate",
+            "required_state_keys",
+            "validate_state_keys",
+        }
         declared = {
             name
             for cls in type(self).__mro__
-            if cls is not object
-            for name in inspect.get_annotations(cls)
-        }
+            for name in get_annotations(cls, format=Format.STRING)
+        } - reserved_names
+        if reserved := kwargs.keys() & reserved_names:
+            raise TypeError(f"{type(self).__name__} reserves {sorted(reserved)}")
         if unknown := kwargs.keys() - declared:
             raise TypeError(
                 f"{type(self).__name__} does not declare {sorted(unknown)}; "
                 f"annotate them on the class. Declared: {sorted(declared)}."
             )
+        self.runnable: Runnable[Any, Any] | None = (
+            runnable_builder.get() if runnable_builder is not None else None
+        )
         for name, value in kwargs.items():
             setattr(self, name, value)
 
@@ -42,8 +60,7 @@ class _ConfiguredHandler:
 class StateEvaluator(_ConfiguredHandler, ABC):
     """Base contract for conditional routing in a LangGraph StateGraph.
 
-    Implementations receive the current graph state and must return a routing key
-    that exists in the corresponding `ConditionalEdge.map_dict`.
+    Return destinations directly or use keys in `ConditionalEdge.path_map`.
 
     Typical usage:
     - Read a subset of the current state.
@@ -62,11 +79,11 @@ class StateEvaluator(_ConfiguredHandler, ABC):
 
     @abstractmethod
     def evaluate(
-        self, state: list[AnyMessage] | dict[str, Any] | BaseModel
-    ) -> Hashable | list[Hashable] | Awaitable[Hashable | list[Hashable]]:
+        self, state: Any, /, *args: Any, **kwargs: Any
+    ) -> Hashable | Sequence[Hashable] | Awaitable[Hashable | Sequence[Hashable]]:
         """Return what `add_conditional_edges` accepts from its router.
 
-        Usually a routing key declared in the `ConditionalEdge.map_dict`; a list of
+        Usually a routing key declared in `ConditionalEdge.path_map`; a list of
         keys fans out, and `Send` objects are hashable so they pass as well.
 
         Concrete evaluators may be implemented as synchronous (`def evaluate`)
@@ -98,9 +115,14 @@ class StateEnhancer(_ConfiguredHandler, ABC):
 
     @abstractmethod
     def enhance(
-        self, state: list[AnyMessage] | dict[str, Any] | BaseModel
-    ) -> dict[str, Any] | Command[Any] | Awaitable[dict[str, Any] | Command[Any]]:
-        """Return what a LangGraph node may return: a partial update or a `Command`.
+        self, state: Any, /, *args: Any, **kwargs: Any
+    ) -> (
+        Mapping[str, Any]
+        | Command[Any]
+        | None
+        | Awaitable[Mapping[str, Any] | Command[Any] | None]
+    ):
+        """Return a partial update, a `Command`, or `None` for no update.
 
         A mapping is merged by LangGraph into the current state and its keys must
         fit the graph state schema; a `Command` also routes.
@@ -112,7 +134,7 @@ class StateEnhancer(_ConfiguredHandler, ABC):
         pass
 
 
-class StateCommander(ABC):
+class StateCommander(_StateHandler, ABC):
     """Base contract for nodes that route with LangGraph Command.
 
     Use this abstraction only when routing and state updates must happen in the
@@ -126,40 +148,29 @@ class StateCommander(ABC):
     information (e.g. via constructor arguments) rather than reading the node
     registry directly.
 
-    Convention — ``destinations`` property:
-        Subclasses should expose a ``destinations: dict[str, str]`` mapping
-        semantic keys (e.g. ``"tools"``, ``"enhancer"``) to the
-        ``BaseNode.name`` values of the destination nodes.
-
-        `CommandNode` reads this property to populate
-        ``StateGraph.add_node(destinations=...)`` without depending on dynamic
-        attribute access.
+    Map semantic keys to node names in `destinations`, `parent_destinations`,
+    or both. `CommandNode` requires at least one route and passes only local
+    targets to LangGraph. Declare parent diagram edges on the `NativeNode`
+    that registers the compiled child.
     """
 
     @property
     def destinations(self) -> dict[str, str]:
-        """Return the semantic route map used by CommandNode and LangGraph.
+        """Return local routes, including targets of local `Send` operations."""
+        return getattr(self, "_destinations", {})
 
-        Subclasses may override this property directly, or populate a backing
-        `_destinations` attribute from their constructor.
-        """
-        destinations = getattr(self, "_destinations", None)
-
-        if not isinstance(destinations, dict):
-            raise AttributeError(
-                f"{type(self).__name__} must expose a 'destinations: dict[str, str]' property "
-                "or a '_destinations' attribute populated by the constructor."
-            )
-
-        return destinations
+    @property
+    def parent_destinations(self) -> dict[str, str]:
+        """Return routes selected with `graph=Command.PARENT`."""
+        return getattr(self, "_parent_destinations", {})
 
     @abstractmethod
     def command(
-        self, state: list[AnyMessage] | dict[str, Any] | BaseModel
-    ) -> Command[str]:
+        self, state: Any, /, *args: Any, **kwargs: Any
+    ) -> Command[Any] | Awaitable[Command[Any]]:
         """Return a `Command` that routes the graph and optionally updates state.
 
-        The `goto` value must match a node name registered in the compiled graph.
+        `goto` can contain node names or `Send` objects in the selected graph.
         Subclasses receive concrete route names through constructor injection so
         that this method stays free of YAML or registry reads.
         """

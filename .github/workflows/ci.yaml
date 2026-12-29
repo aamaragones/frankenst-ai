@@ -41,6 +41,8 @@ jobs:
 
   frankstate:
     timeout-minutes: 20
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
     name: frankstate (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
@@ -56,6 +58,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache-suffix: frankstate-${{ matrix.python-version }}
       - run: make cov-frankstate
+      - run: make compatibility
+        if: matrix.python-version == '3.13'
 
   quality:
     timeout-minutes: 40
@@ -67,6 +71,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-python
         with:
+          python-version: "3.13"
           cache-suffix: quality
       - run: make install-dev
       - run: make yaml-check lint format-check type comment-ratio
@@ -84,6 +89,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-python
         with:
+          python-version: "3.13"
           cache-suffix: mcp
       - run: make install-mcp
       - run: make type

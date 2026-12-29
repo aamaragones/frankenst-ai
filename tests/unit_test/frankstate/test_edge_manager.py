@@ -8,8 +8,8 @@ from tests.support.frankstate_doubles.stub import FieldRouteEvaluator
 @pytest.mark.unit
 def test_add_edges_accepts_single_and_iterable_preserving_order() -> None:
     manager = EdgeManager()
-    first = SimpleEdge(node_source="a", node_path="b")
-    second = SimpleEdge(node_source="b", node_path="c")
+    first = SimpleEdge(start_key="a", end_key="b")
+    second = SimpleEdge(start_key="b", end_key="c")
 
     manager.add_edges(first)
     manager.add_edges([second])
@@ -28,10 +28,10 @@ def test_add_edges_rejects_invalid_types() -> None:
 @pytest.mark.unit
 def test_get_edges_filters_by_exact_edge_type() -> None:
     manager = EdgeManager()
-    static_edge = SimpleEdge(node_source="a", node_path="b")
+    static_edge = SimpleEdge(start_key="a", end_key="b")
     conditional_edge = ConditionalEdge(
-        node_source="b",
-        map_dict={"accept": "c"},
+        source="b",
+        path_map={"accept": "c"},
         evaluator=FieldRouteEvaluator(),
     )
 
@@ -50,12 +50,27 @@ def test_get_edges_rejects_invalid_filter_type() -> None:
 
 
 @pytest.mark.unit
+def test_conditional_edge_accepts_positional_and_named_arguments() -> None:
+    evaluator = FieldRouteEvaluator()
+    assert ConditionalEdge("a", evaluator).path_map is None
+    for edge in (
+        ConditionalEdge("a", evaluator, ["b"]),
+        ConditionalEdge(source="a", evaluator=evaluator, path_map=["b"]),
+    ):
+        assert edge.source == "a"
+        assert edge.evaluator is evaluator
+        assert edge.path_map == ["b"]
+    with pytest.raises(TypeError, match="evaluate"):
+        ConditionalEdge("a", {"accept": "b"})  # type: ignore[arg-type]
+
+
+@pytest.mark.unit
 def test_configs_edges_and_conditional_edges_match_langgraph_shape() -> None:
     manager = EdgeManager()
-    static_edge = SimpleEdge(node_source="a", node_path="b")
+    static_edge = SimpleEdge(start_key="a", end_key="b")
     conditional_edge = ConditionalEdge(
-        node_source="b",
-        map_dict={"accept": "c", "reject": "d"},
+        source="b",
+        path_map={"accept": "c", "reject": "d"},
         evaluator=FieldRouteEvaluator(),
     )
 
@@ -63,7 +78,9 @@ def test_configs_edges_and_conditional_edges_match_langgraph_shape() -> None:
     static_configs = manager.configs_edges()
     conditional_configs = manager.configs_conditional_edges()
 
-    assert static_configs == (("a", "b"),)
-    assert conditional_configs[0][0] == "b"
-    assert conditional_configs[0][2] == {"accept": "c", "reject": "d"}
-    assert conditional_configs[0][1]({"route": "accept"}) == "accept"
+    assert static_configs == ((("a", "b"), {}),)
+    (source, path, path_map), options = conditional_configs[0]
+    assert source == "b"
+    assert path_map == {"accept": "c", "reject": "d"}
+    assert path({"route": "accept"}) == "accept"
+    assert options == {}

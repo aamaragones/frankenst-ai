@@ -53,6 +53,20 @@ test: ## Run every test
 test-frankstate: ## Run only the published slice's tests
 	uv run --locked --no-default-groups --group test pytest -q $(FRANKSTATE_TESTS)
 
+.PHONY: compatibility
+compatibility: ## Test the installed package against dependency floors and latest compatible releases
+	@set -e; wheel_dir=$$(mktemp -d); \
+	trap 'rm -rf "$$wheel_dir"' EXIT; \
+	uv build --wheel --out-dir "$$wheel_dir"; \
+	for deps in \
+		'langgraph==1.3.0 langchain-core==1.6.0 pydantic==2.13.0 typing-extensions==4.14.1' \
+		'langgraph==1.3.0 langchain-core==1.9.0 pydantic==2.14.0' \
+		'langgraph<2 langchain-core<2 pydantic<3'; do \
+		echo "Testing $$deps"; \
+		uv run --no-project --isolated --python 3.13 --with "$$wheel_dir"/*.whl --with pytest --with "$${deps// /,}" \
+			python -m pytest -q -o pythonpath=. $(FRANKSTATE_TESTS); \
+	done
+
 test-mcp: ## Verify the MCP group, then run the whole suite without databricks
 	uv run python -c "import fastmcp, langchain.mcp"
 	uv run pytest -q
@@ -105,7 +119,7 @@ release: ## Tag the merged commit and publish a GitHub Release (Actions only)
 workflows: ## Validate GitHub Actions
 	actionlint
 
-ci: yaml-check workflows release-test lint format-check type comment-ratio cov cov-frankstate audit build pre-commit ## Local quality and release checks
+ci: yaml-check workflows release-test lint format-check type comment-ratio cov cov-frankstate compatibility audit build pre-commit ## Local quality and release checks
 
 clean: ## Remove build, dist, cache and audit artifacts
 	rm -rf build dist .pytest_cache .ruff_cache .mypy_cache .coverage src/frankstate.egg-info $(AUDIT_REQUIREMENTS)

@@ -182,3 +182,6 @@ artifacts/.docstore/
 
 # macOS
 .DS_Store
+
+# Local reports and generated outputs
+outputs/

@@ -85,16 +85,16 @@ class SimpleOakConfigGraph(GraphLayout):
         )
 
         ## EDGES
-        self._EDGE_1 = SimpleEdge(node_source=START, node_path=self.OAKLANG_NODE.name)
+        self._EDGE_1 = SimpleEdge(start_key=START, end_key=self.OAKLANG_NODE.name)
         self._EDGE_2 = SimpleEdge(
-            node_source=self.OAKTOOLS_NODE.name,
-            node_path=self.OAKLANG_NODE.name,
+            start_key=self.OAKTOOLS_NODE.name,
+            end_key=self.OAKLANG_NODE.name,
         )
         self._EDGE_3 = ConditionalEdge(
             evaluator=RouteToolCondition(),
-            map_dict={
+            path_map={
                 "end": END,
                 "tools": self.OAKTOOLS_NODE.name,
             },
-            node_source=self.OAKLANG_NODE.name,
+            source=self.OAKLANG_NODE.name,
         )

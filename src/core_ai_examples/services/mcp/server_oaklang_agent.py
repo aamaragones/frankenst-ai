@@ -6,8 +6,10 @@ from uuid import uuid4
 
 from fastmcp import FastMCP
 from fastmcp.server.dependencies import get_http_headers
+from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import StateGraph
 
 from core_ai_examples.config.graph_layout.local_vectorstore_adaptive_rag_config_graph import (
     LocalVectorStoreAdaptiveRAGConfigGraph,
@@ -34,12 +36,10 @@ async def run_oaklang_agent(input: str, headers: Mapping[str, str]) -> str:
         return "Unauthorized: Invalid permission to access OakLangAgent."
 
     graph = WorkflowBuilder(
-        config=OakHumanLoopConfigGraph, state_schema=SharedState
+        layout=OakHumanLoopConfigGraph, workflow=StateGraph(state_schema=SharedState)
     ).compile(checkpointer=InMemorySaver())
     config: RunnableConfig = {"configurable": {"thread_id": str(uuid4())}}
-    response = await graph.ainvoke(
-        {"messages": [{"role": "human", "content": input}]}, config
-    )
+    response = await graph.ainvoke({"messages": [HumanMessage(content=input)]}, config)
     if interrupts := response.get("__interrupt__"):
         return str(interrupts[0].value["question"])
     return str(response["messages"][-1].content)
@@ -47,9 +47,10 @@ async def run_oaklang_agent(input: str, headers: Mapping[str, str]) -> str:
 
 async def run_adaptive_rag(input: str) -> str:
     graph = WorkflowBuilder(
-        config=LocalVectorStoreAdaptiveRAGConfigGraph, state_schema=RAGState
+        layout=LocalVectorStoreAdaptiveRAGConfigGraph,
+        workflow=StateGraph(state_schema=RAGState, input_schema=SharedState),
     ).compile()
-    response = await graph.ainvoke({"messages": [{"role": "human", "content": input}]})
+    response = await graph.ainvoke({"messages": [HumanMessage(content=input)]})
     return str(response["messages"][-1].content)
 
 

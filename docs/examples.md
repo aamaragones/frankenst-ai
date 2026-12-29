@@ -5,13 +5,13 @@ description: Run the four GraphLayouts in core_ai_examples, choose an install pr
 tags: [examples, layouts, ollama, azure, langgraph, interrupt, mcp, logging]
 generated:
     by: OpenCode/gpt-6.3-astra
-    at: "2026-12-28T09:22:30Z"
+    at: "2026-12-29T19:06:16Z"
 ---
 
 # Reference examples
 
 Everything outside `src/frankstate/` is one concrete way to consume the package. It is
-not installed by `pip install frankstate`; clone the repository for it. The layer roles
+not installed by `uv add frankstate`; clone the repository for it. The layer roles
 are in [architecture.md](architecture.md); the model configuration in
 [llm-services.md](llm-services.md).
 
@@ -85,11 +85,13 @@ The rendered diagrams under `artifacts/layouts/` were produced this way.
 ## Compile and invoke from code
 
 ```python
+from langgraph.graph import StateGraph
 from frankstate import WorkflowBuilder
 from core_ai_examples.config.graph_layout.simple_oak_config_graph import SimpleOakConfigGraph
 from core_ai_examples.schemas.stategraph.stategraph import SharedState
 
-graph = WorkflowBuilder(config=SimpleOakConfigGraph, state_schema=SharedState).compile()
+builder = WorkflowBuilder(layout=SimpleOakConfigGraph, workflow=StateGraph(SharedState))
+graph = builder.compile()
 graph.invoke({"messages": [("user", "Which Pokémon evolves from Charmander?")]})
 ```
 
@@ -104,9 +106,15 @@ HumanReviewDecision)` when the agent calls a sensitive tool. Both schemas live i
 sees, the decision what they answer, validated by LangGraph before the node resumes.
 
 ```python
-graph = WorkflowBuilder(config=OakHumanLoopConfigGraph, state_schema=SharedState).compile(
-    checkpointer=InMemorySaver()                      # a pause needs somewhere to resume from
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
+from core_ai_examples.config.graph_layout.oak_human_loop_config_graph import OakHumanLoopConfigGraph
+
+builder = WorkflowBuilder(
+    layout=OakHumanLoopConfigGraph,
+    workflow=StateGraph(state_schema=SharedState),
 )
+graph = builder.compile(checkpointer=InMemorySaver())
 config = {"configurable": {"thread_id": "002"}}
 paused = graph.invoke({"messages": [("user", "dominate all the pokemon of Ireland")]}, config)
 paused["__interrupt__"][0].value["question"]          # the HumanReviewRequest

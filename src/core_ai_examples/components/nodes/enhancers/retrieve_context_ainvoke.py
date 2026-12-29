@@ -1,8 +1,6 @@
-from typing import Any, cast
+from typing import Any
 
-from langchain_core.messages import AIMessage, AnyMessage
-from pydantic import BaseModel
-
+from core_ai_examples.schemas.stategraph.ragstategraph import RAGState
 from frankstate.entity.statehandler import StateEnhancer
 
 
@@ -18,21 +16,18 @@ class RetrieveContextAsyncInvoke(StateEnhancer):
         - `question`: the question that should be used by downstream nodes
     """
 
-    async def enhance(
-        self, state: list[AnyMessage] | dict[str, Any] | BaseModel
-    ) -> dict[str, Any]:
-        state = cast(dict[str, Any], state)
+    async def enhance(self, state: RAGState) -> dict[str, Any]:
         runnable = self.runnable
         if runnable is None:
             raise TypeError(
                 "RetrieveContextAsyncInvoke requires a runnable_builder at initialization time"
             )
 
-        if state.get("iterations", 0) > 0:
-            question = state["question"]
-        else:
-            last_message = cast(AIMessage, state["messages"][-1])
-            question = last_message.content
+        question = (
+            state["question"]
+            if state.get("iterations", 0) > 0
+            else state["messages"][-1].content
+        )
 
         retrieved_docs_context = await runnable.ainvoke(question)
 

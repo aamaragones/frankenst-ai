@@ -30,12 +30,21 @@ class RunnableBuilder(ABC):
             return self._build_prompt() | self.model.bind_tools(self.tools)
 
     Args:
-        model: Chat model used to build the runnable chain.
+        model: Optional chat model. A builder can return this runnable directly
+            or compose it with other steps. Only builders that read `self.model`
+            require a model.
     """
 
-    def __init__(self, *, model: BaseChatModel) -> None:
-        self.model = model
+    def __init__(self, *, model: BaseChatModel | None = None) -> None:
+        self._model = model
         self._runnable: Runnable[Any, Any] | None = None
+
+    @property
+    def model(self) -> BaseChatModel:
+        """Return the chat model required by the calling component."""
+        if self._model is None:
+            raise ValueError(f"{type(self).__name__} requires a chat model")
+        return self._model
 
     @abstractmethod
     def _configure_runnable(self) -> Runnable[Any, Any]:

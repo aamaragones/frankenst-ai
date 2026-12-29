@@ -1,6 +1,11 @@
+from collections.abc import AsyncIterator, Iterator
 from typing import Any, cast
 
-from langchain_core.runnables import Runnable
+from langchain_core.callbacks import CallbackManagerForRetrieverRun
+from langchain_core.documents import Document
+from langchain_core.embeddings import Embeddings
+from langchain_core.retrievers import BaseRetriever
+from langchain_core.runnables import Runnable, RunnableLambda
 
 from frankstate.entity.runnable_builder import RetrieverMixin, RunnableBuilder
 
@@ -25,6 +30,24 @@ class SpyRunnable:
         self.kwargs.append(kwargs)
         return self._resolve_result(self.async_result, payload)
 
+    def stream(self, payload: Any, **kwargs: Any) -> Iterator[Any]:
+        self.calls.append(("stream", payload))
+        self.kwargs.append(kwargs)
+        yield from self.sync_result
+
+    async def astream(self, payload: Any, **kwargs: Any) -> AsyncIterator[Any]:
+        self.calls.append(("astream", payload))
+        self.kwargs.append(kwargs)
+        for chunk in self.async_result:
+            yield chunk
+
+
+class EchoRetriever(BaseRetriever):
+    def _get_relevant_documents(
+        self, query: str, *, run_manager: CallbackManagerForRetrieverRun
+    ) -> list[Document]:
+        return [Document(page_content=query)]
+
 
 class FakeVectorStore:
     def __init__(self, retriever: Any = None):
@@ -48,7 +71,6 @@ class FakeRunnableBuilder(RetrieverMixin, RunnableBuilder):
         self.async_result = async_result
         self.configure_calls = 0
         super().__init__(
-            model=object(),
             retriever=retriever,
             vectordb=vectordb,
         )
@@ -58,4 +80,15 @@ class FakeRunnableBuilder(RetrieverMixin, RunnableBuilder):
         return cast(
             Runnable[Any, Any],
             SpyRunnable(sync_result=self.sync_result, async_result=self.async_result),
+        )
+
+
+class EmbedQuery(RunnableBuilder):
+    def __init__(self, *, embeddings: Embeddings) -> None:
+        super().__init__()
+        self.embeddings = embeddings
+
+    def _configure_runnable(self) -> Runnable[str, list[float]]:
+        return RunnableLambda(
+            self.embeddings.embed_query, afunc=self.embeddings.aembed_query
         )

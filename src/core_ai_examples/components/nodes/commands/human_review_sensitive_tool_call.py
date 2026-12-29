@@ -1,9 +1,9 @@
-from typing import Any, cast
+from typing import cast
 
-from langchain_core.messages import AIMessage, AnyMessage
+from langchain_core.messages import AIMessage
 from langchain_core.tools import BaseTool
+from langgraph.graph import MessagesState
 from langgraph.types import Command, interrupt
-from pydantic import BaseModel
 
 from core_ai_examples.schemas.interrupt.human_review import (
     HumanReviewDecision,
@@ -36,9 +36,7 @@ class HumanReviewSensitiveToolCall(StateCommander):
         self.sensitive_tool_names = [tool.name for tool in (sensitive_tools or [])]
         self._destinations = destinations or {}
 
-    def command(
-        self, state: list[AnyMessage] | dict[str, Any] | BaseModel
-    ) -> Command[str]:
+    def command(self, state: MessagesState) -> Command[str]:
         """Return a `Command` based on the human review decision.
 
         Reads:
@@ -48,7 +46,6 @@ class HumanReviewSensitiveToolCall(StateCommander):
             - `Command(goto=...)` to continue directly with tools
             - `Command(goto=..., update={...})` to send feedback back to the agent
         """
-        state = cast(dict[str, Any], state)
         last_message = cast(AIMessage, state["messages"][-1])
         tool_calls = last_message.tool_calls
 

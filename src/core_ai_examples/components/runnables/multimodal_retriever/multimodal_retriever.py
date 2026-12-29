@@ -1,7 +1,6 @@
 import logging
 from typing import Any
 
-from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.retrievers import BaseRetriever
 from langchain_core.runnables import Runnable, RunnableLambda
 
@@ -12,9 +11,9 @@ from frankstate.entity.runnable_builder import RetrieverMixin, RunnableBuilder
 class MultimodalRetriever(RetrieverMixin, RunnableBuilder):
     logger: logging.Logger = logging.getLogger(__name__)
 
-    def __init__(self, model: BaseChatModel, retriever: BaseRetriever) -> None:
+    def __init__(self, retriever: BaseRetriever) -> None:
         """Compose a multimodal retrieval runnable from a pre-built retriever."""
-        super().__init__(model=model, retriever=retriever)
+        super().__init__(retriever=retriever)
 
         self.logger.info("MultimodalRetriever initialized")
 

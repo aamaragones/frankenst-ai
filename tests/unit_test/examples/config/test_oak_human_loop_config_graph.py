@@ -6,7 +6,7 @@ import pytest
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.graph import END
+from langgraph.graph import END, StateGraph
 from langgraph.types import Command
 from pydantic import ValidationError
 
@@ -51,7 +51,8 @@ def _publish(
 def _compile(published_runtime: Callable[..., LLMRuntime], *script: AIMessage) -> Any:
     _publish(published_runtime, *script)
     return WorkflowBuilder(
-        config=layout_module.OakHumanLoopConfigGraph, state_schema=SharedState
+        layout=layout_module.OakHumanLoopConfigGraph,
+        workflow=StateGraph(state_schema=SharedState),
     ).compile(checkpointer=InMemorySaver())
 
 
@@ -104,7 +105,7 @@ def test_layout_declares_nodes_and_edges_from_the_registry(
     assert isinstance(edges[0], SimpleEdge) and isinstance(edges[1], SimpleEdge)
     assert isinstance(edges[2], ConditionalEdge)
     assert isinstance(edges[2].evaluator, RouteHumanNode)
-    assert edges[2].map_dict == {
+    assert edges[2].path_map == {
         "end": END,
         "review": registry["HUMAN_REVIEW_NODE"]["name"],
     }

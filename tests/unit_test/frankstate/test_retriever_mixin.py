@@ -9,9 +9,11 @@ from tests.support.frankstate_doubles.builders import (
 @pytest.mark.unit
 def test_retriever_mixin_prefers_explicit_retriever() -> None:
     retriever = object()
-    builder = FakeRunnableBuilder(retriever=retriever)
+    vectordb = FakeVectorStore()
+    builder = FakeRunnableBuilder(retriever=retriever, vectordb=vectordb)
 
     assert builder.retriever is retriever
+    assert not vectordb.calls
 
 
 @pytest.mark.unit
@@ -45,4 +47,4 @@ def test_retriever_mixin_requires_retriever_source() -> None:
     builder = FakeRunnableBuilder(retriever=None, vectordb=None)
 
     with pytest.raises(ValueError, match="cannot build a retriever"):
-        builder._build_retriever()
+        _ = builder.retriever

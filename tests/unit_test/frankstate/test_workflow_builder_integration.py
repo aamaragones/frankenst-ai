@@ -4,37 +4,29 @@ from typing import Any, cast
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.runnables import RunnableConfig
 from langgraph.cache.memory import InMemoryCache
 from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.graph import END, START
+from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.store.memory import InMemoryStore
 from langgraph.types import CachePolicy, RetryPolicy, TimeoutPolicy
 
 import frankstate
 from frankstate import WorkflowBuilder
-from frankstate.entity.edge import ConditionalEdge, SimpleEdge
+from frankstate.entity.edge import SimpleEdge
 from frankstate.entity.graph_layout import GraphLayout
-from frankstate.entity.node import CommandNode, SimpleNode
-from frankstate.entity.runnable_builder import RunnableBuilder
-from frankstate.entity.statehandler import StateCommander, StateEnhancer, StateEvaluator
-from frankstate.managers.edge_manager import EdgeManager
-from frankstate.managers.node_manager import NodeManager
+from frankstate.entity.node import SimpleNode
+from frankstate.entity.statehandler import StateEnhancer
 from tests.support.frankstate_doubles.layouts import (
     CommandAsyncLayout,
     ConditionalAsyncEvaluatorLayout,
     ConditionalAsyncLayout,
-    FrankTestState,
     LinearAsyncLayout,
     LinearSyncLayout,
     ToolLoopLayout,
 )
-from tests.support.frankstate_doubles.stub import StaticMessageEnhancer
-
-
-@pytest.mark.unit
-def test_public_api_shortcuts_are_importable() -> None:
-    assert WorkflowBuilder is not None
+from tests.support.frankstate_doubles.stub import FrankTestState, StaticMessageEnhancer
 
 
 @pytest.mark.unit
@@ -49,25 +41,12 @@ def test_frankstate_root_only_exposes_workflow_builder_shortcut() -> None:
 
 
 @pytest.mark.unit
-def test_frankstate_reusable_contracts_are_imported_from_submodules() -> None:
-    assert GraphLayout is not None
-    assert SimpleNode is not None
-    assert CommandNode is not None
-    assert SimpleEdge is not None
-    assert ConditionalEdge is not None
-    assert StateEnhancer is not None
-    assert StateEvaluator is not None
-    assert StateCommander is not None
-    assert RunnableBuilder is not None
-    assert NodeManager is not None
-    assert EdgeManager is not None
-
-
-@pytest.mark.unit
 def test_to_mermaid_returns_clean_offline_text_with_graph_nodes() -> None:
-    builder = WorkflowBuilder(config=LinearSyncLayout, state_schema=FrankTestState)
+    builder = WorkflowBuilder(
+        layout=LinearSyncLayout, workflow=StateGraph(state_schema=FrankTestState)
+    )
 
-    mermaid = builder.to_mermaid()
+    mermaid = builder.to_mermaid(builder.compile())
 
     assert isinstance(mermaid, str)
     assert mermaid.strip() != ""
@@ -78,23 +57,27 @@ def test_to_mermaid_returns_clean_offline_text_with_graph_nodes() -> None:
 
 @pytest.mark.unit
 def test_to_mermaid_with_metadata_keeps_node_tags() -> None:
-    builder = WorkflowBuilder(config=LinearSyncLayout, state_schema=FrankTestState)
+    builder = WorkflowBuilder(
+        layout=LinearSyncLayout, workflow=StateGraph(state_schema=FrankTestState)
+    )
 
-    mermaid = builder.to_mermaid(with_metadata=True)
+    mermaid = builder.to_mermaid(builder.compile(), with_metadata=True)
 
     assert "linear_sync_node" in mermaid
     assert "linear-sync" in mermaid
 
 
 @pytest.mark.unit
-def test_workflow_builder_rejects_non_graphlayout_config() -> None:
-    with pytest.raises(TypeError, match="GraphLayout subclass"):
-        WorkflowBuilder(config=object, state_schema=FrankTestState)  # type: ignore[arg-type]
+def test_workflow_builder_rejects_invalid_layout() -> None:
+    with pytest.raises(TypeError, match="`layout` to be a GraphLayout subclass"):
+        WorkflowBuilder(layout=object, workflow=StateGraph(state_schema=FrankTestState))  # type: ignore[arg-type]
 
 
 @pytest.mark.unit
 def test_workflow_builder_compiles_linear_layout_once_and_runs_async_enhancer() -> None:
-    builder = WorkflowBuilder(config=LinearAsyncLayout, state_schema=FrankTestState)
+    builder = WorkflowBuilder(
+        layout=LinearAsyncLayout, workflow=StateGraph(state_schema=FrankTestState)
+    )
 
     first_compiled = builder.compile()
     second_compiled = builder.compile()
@@ -104,9 +87,8 @@ def test_workflow_builder_compiles_linear_layout_once_and_runs_async_enhancer() 
 
     assert first_compiled is not None
     assert second_compiled is not None
-    assert builder._workflow_configured is True
-    assert cast(LinearAsyncLayout, builder.config).runtime_calls == 1
-    assert cast(LinearAsyncLayout, builder.config).layout_calls == 1
+    assert cast(LinearAsyncLayout, builder.layout).runtime_calls == 1
+    assert cast(LinearAsyncLayout, builder.layout).layout_calls == 1
     assert result["messages"][-1].content == "linear-response"
     assert first_compiled.get_graph().nodes["linear_node"].metadata == {
         "tags": ["linear"]
@@ -126,12 +108,12 @@ def test_workflow_builder_passes_node_kwargs_through_add_node() -> None:
                 defer=True,
                 metadata={"owner": "core", "tags": ["kwargs"]},
             )
-            self.START_EDGE = SimpleEdge(
-                node_source=START, node_path=self.KWARGS_NODE.name
-            )
-            self.END_EDGE = SimpleEdge(node_source=self.KWARGS_NODE.name, node_path=END)
+            self.START_EDGE = SimpleEdge(start_key=START, end_key=self.KWARGS_NODE.name)
+            self.END_EDGE = SimpleEdge(start_key=self.KWARGS_NODE.name, end_key=END)
 
-    builder = WorkflowBuilder(config=NodeKwargsLayout, state_schema=FrankTestState)
+    builder = WorkflowBuilder(
+        layout=NodeKwargsLayout, workflow=StateGraph(state_schema=FrankTestState)
+    )
     compiled = builder.compile()
 
     assert compiled.get_graph().nodes["kwargs_node"].metadata == {
@@ -142,8 +124,8 @@ def test_workflow_builder_passes_node_kwargs_through_add_node() -> None:
 
 
 @pytest.mark.unit
-def test_workflow_builder_forwards_langgraph_v1_2_node_fault_tolerance_kwargs() -> None:
-    """BaseNode.kwargs forwards every LangGraph v1.2.0 add_node fault-tolerance arg.
+def test_workflow_builder_forwards_node_fault_tolerance_kwargs() -> None:
+    """BaseNode.kwargs forwards LangGraph fault-tolerance options.
 
     Covers `retry_policy`, `cache_policy`, `timeout`, `error_handler` and `defer`
     so that the generic passthrough seam stays compatible with LangGraph's
@@ -171,10 +153,12 @@ def test_workflow_builder_forwards_langgraph_v1_2_node_fault_tolerance_kwargs() 
                 defer=True,
                 metadata={"tags": ["ft"]},
             )
-            self.START_EDGE = SimpleEdge(node_source=START, node_path=self.FT_NODE.name)
-            self.END_EDGE = SimpleEdge(node_source=self.FT_NODE.name, node_path=END)
+            self.START_EDGE = SimpleEdge(start_key=START, end_key=self.FT_NODE.name)
+            self.END_EDGE = SimpleEdge(start_key=self.FT_NODE.name, end_key=END)
 
-    builder = WorkflowBuilder(config=FaultTolerantLayout, state_schema=FrankTestState)
+    builder = WorkflowBuilder(
+        layout=FaultTolerantLayout, workflow=StateGraph(state_schema=FrankTestState)
+    )
     builder.compile()
 
     spec = builder.workflow.nodes["ft_node"]
@@ -192,7 +176,9 @@ def test_workflow_builder_forwards_langgraph_v1_2_node_fault_tolerance_kwargs() 
 
 @pytest.mark.unit
 def test_workflow_builder_compiles_linear_layout_and_runs_sync_enhancer() -> None:
-    builder = WorkflowBuilder(config=LinearSyncLayout, state_schema=FrankTestState)
+    builder = WorkflowBuilder(
+        layout=LinearSyncLayout, workflow=StateGraph(state_schema=FrankTestState)
+    )
 
     compiled = builder.compile()
     result = compiled.invoke({"messages": [HumanMessage(content="hi")]})
@@ -212,7 +198,7 @@ def test_workflow_builder_routes_conditional_edges_through_langgraph(
     route: str, expected: str
 ) -> None:
     builder = WorkflowBuilder(
-        config=ConditionalAsyncLayout, state_schema=FrankTestState
+        layout=ConditionalAsyncLayout, workflow=StateGraph(state_schema=FrankTestState)
     )
     compiled = builder.compile()
 
@@ -244,7 +230,8 @@ def test_workflow_builder_routes_async_evaluators_through_langgraph(
     route: str, expected: str
 ) -> None:
     builder = WorkflowBuilder(
-        config=ConditionalAsyncEvaluatorLayout, state_schema=FrankTestState
+        layout=ConditionalAsyncEvaluatorLayout,
+        workflow=StateGraph(state_schema=FrankTestState),
     )
     compiled = builder.compile()
 
@@ -268,7 +255,9 @@ def test_workflow_builder_routes_async_evaluators_through_langgraph(
 def test_workflow_builder_routes_command_nodes_and_applies_updates(
     decision: str, expected_message: str
 ) -> None:
-    builder = WorkflowBuilder(config=CommandAsyncLayout, state_schema=FrankTestState)
+    builder = WorkflowBuilder(
+        layout=CommandAsyncLayout, workflow=StateGraph(state_schema=FrankTestState)
+    )
     compiled = builder.compile()
 
     result = asyncio.run(
@@ -283,9 +272,7 @@ def test_workflow_builder_routes_command_nodes_and_applies_updates(
     assert result["decision"] == decision
     assert result["messages"][-2].content == f"command:{decision}"
     assert result["messages"][-1].content == expected_message
-    assert cast(
-        CommandNode, builder.node_manager.nodes["command_node"]
-    ).destinations == (
+    assert cast(CommandAsyncLayout, builder.layout).COMMAND_NODE.destinations == (
         "accept_node",
         "reject_node",
     )
@@ -293,7 +280,9 @@ def test_workflow_builder_routes_command_nodes_and_applies_updates(
 
 @pytest.mark.unit
 def test_workflow_builder_integrates_toolnode_with_frank_nodes() -> None:
-    builder = WorkflowBuilder(config=ToolLoopLayout, state_schema=FrankTestState)
+    builder = WorkflowBuilder(
+        layout=ToolLoopLayout, workflow=StateGraph(state_schema=FrankTestState)
+    )
     compiled = builder.compile()
 
     result = asyncio.run(
@@ -322,22 +311,25 @@ class RuntimeAwareLayout(GraphLayout):
 
     def layout(self) -> None:
         class ContextEnhancer(StateEnhancer):
-            def enhance(self, state: Any, runtime: Runtime[GreetingContext]) -> Any:
+            def enhance(
+                self, state: FrankTestState, runtime: Runtime[GreetingContext]
+            ) -> Any:
                 return {"messages": [AIMessage(content=runtime.context.greeting)]}
 
         self.CTX_NODE = SimpleNode(enhancer=ContextEnhancer(), name="ctx_node")
-        self.START_EDGE = SimpleEdge(node_source=START, node_path=self.CTX_NODE.name)
-        self.END_EDGE = SimpleEdge(node_source=self.CTX_NODE.name, node_path=END)
+        self.START_EDGE = SimpleEdge(start_key=START, end_key=self.CTX_NODE.name)
+        self.END_EDGE = SimpleEdge(start_key=self.CTX_NODE.name, end_key=END)
 
 
 @pytest.mark.unit
-def test_workflow_builder_forwards_context_schema_and_nodes_receive_the_runtime() -> (
+def test_workflow_builder_preserves_context_schema_and_nodes_receive_the_runtime() -> (
     None
 ):
     builder = WorkflowBuilder(
-        config=RuntimeAwareLayout,
-        state_schema=FrankTestState,
-        context_schema=GreetingContext,
+        layout=RuntimeAwareLayout,
+        workflow=StateGraph(
+            state_schema=FrankTestState, context_schema=GreetingContext
+        ),
     )
 
     assert builder.workflow.context_schema is GreetingContext
@@ -350,12 +342,14 @@ def test_workflow_builder_forwards_context_schema_and_nodes_receive_the_runtime(
 
 
 @pytest.mark.unit
-def test_workflow_builder_forwards_input_and_output_schemas() -> None:
+def test_workflow_builder_preserves_input_and_output_schemas() -> None:
     builder = WorkflowBuilder(
-        config=LinearSyncLayout,
-        state_schema=FrankTestState,
-        input_schema=FrankTestState,
-        output_schema=FrankTestState,
+        layout=LinearSyncLayout,
+        workflow=StateGraph(
+            state_schema=FrankTestState,
+            input_schema=FrankTestState,
+            output_schema=FrankTestState,
+        ),
     )
 
     assert builder.workflow.input_schema is FrankTestState
@@ -363,22 +357,14 @@ def test_workflow_builder_forwards_input_and_output_schemas() -> None:
 
 
 @pytest.mark.unit
-def test_workflow_builder_rejects_options_stategraph_would_swallow() -> None:
-    with pytest.raises(TypeError, match=r"\['config_schema'\].*context_schema"):
-        WorkflowBuilder(
-            config=LinearSyncLayout,
-            state_schema=FrankTestState,
-            config_schema=FrankTestState,
-        )
-
-
-@pytest.mark.unit
 def test_compile_forwards_checkpointer_and_interrupt_before_to_langgraph() -> None:
-    builder = WorkflowBuilder(config=LinearSyncLayout, state_schema=FrankTestState)
+    builder = WorkflowBuilder(
+        layout=LinearSyncLayout, workflow=StateGraph(state_schema=FrankTestState)
+    )
     compiled = builder.compile(
         checkpointer=InMemorySaver(), interrupt_before=["linear_sync_node"]
     )
-    config = {"configurable": {"thread_id": "pause"}}
+    config: RunnableConfig = {"configurable": {"thread_id": "pause"}}
 
     compiled.invoke({"messages": [HumanMessage(content="hi")]}, config)
 
@@ -390,7 +376,9 @@ def test_compile_forwards_checkpointer_and_interrupt_before_to_langgraph() -> No
 
 @pytest.mark.unit
 def test_compile_forwards_name_debug_store_and_cache() -> None:
-    builder = WorkflowBuilder(config=LinearSyncLayout, state_schema=FrankTestState)
+    builder = WorkflowBuilder(
+        layout=LinearSyncLayout, workflow=StateGraph(state_schema=FrankTestState)
+    )
     store, cache = InMemoryStore(), InMemoryCache()
 
     compiled = builder.compile(name="named", debug=True, store=store, cache=cache)
@@ -402,8 +390,8 @@ def test_compile_forwards_name_debug_store_and_cache() -> None:
 
 
 @pytest.mark.unit
-def test_compile_lets_langgraph_reject_an_unknown_option() -> None:
-    builder = WorkflowBuilder(config=LinearSyncLayout, state_schema=FrankTestState)
-
-    with pytest.raises(TypeError, match="unexpected keyword argument 'bogus'"):
-        builder.compile(bogus=1)
+def test_compile_is_the_native_bound_method() -> None:
+    workflow = StateGraph(FrankTestState)
+    builder = WorkflowBuilder(layout=LinearSyncLayout, workflow=workflow)
+    assert builder.workflow is workflow
+    assert builder.compile == workflow.compile

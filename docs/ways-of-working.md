@@ -37,6 +37,7 @@ make hooks           # install pre-commit; make pre-commit runs every hook over 
 | `lint`, `format-check` | ruff over the whole tree; the examples used to be tab-indented because the formatter only saw `frankstate` |
 | `type` | strict mypy over `src`, `tests/support`, `.github/scripts`, `main.py` |
 | `cov-frankstate` | the wheel's suite under 90% on Python 3.12, 3.13 and 3.14; this is the release gate |
+| `compatibility` | the installed package fails tests on Python 3.13 with minimum or latest compatible dependencies, independently of the example groups |
 | `cov` | the whole tree above an explicit floor, ratcheted upward; a lower number beats hiding the untested Functions code with `omit` |
 | `test-mcp` | in the `mcp` env: the import probe fails when the group is missing, then the whole suite runs without `databricks-langchain`, MCP server tests included |
 | `comment-ratio` | `#` comment lines above 15% of a file's non-blank lines (docstrings do not count); `src/frankstate` is reported, not failed |

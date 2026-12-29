@@ -1,14 +1,15 @@
 import asyncio
 import inspect
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 
-from frankstate.entity.statehandler import StateEnhancer, StateEvaluator
+from frankstate.entity.statehandler import StateCommander, StateEnhancer, StateEvaluator
 from tests.support.frankstate_doubles.builders import FakeRunnableBuilder
 from tests.support.frankstate_doubles.stub import (
     AsyncFieldRouteEvaluator,
     FieldRouteEvaluator,
+    FrankTestState,
     MissingDestinationsCommander,
     RoutingCommander,
     RunnableMessageEnhancer,
@@ -91,13 +92,9 @@ def test_state_commander_destinations_returns_backing_mapping() -> None:
 
 
 @pytest.mark.unit
-def test_state_commander_destinations_requires_property_or_backing_attr() -> None:
+def test_state_commander_route_maps_default_to_empty() -> None:
     commander = MissingDestinationsCommander()
-
-    with pytest.raises(
-        AttributeError, match=r"must expose a 'destinations: dict\[str, str\]' property"
-    ):
-        _ = commander.destinations
+    assert commander.destinations == commander.parent_destinations == {}
 
 
 @pytest.mark.unit
@@ -124,13 +121,41 @@ def test_handler_kwargs_declared_on_a_parent_class_are_accepted() -> None:
 
 
 @pytest.mark.unit
+def test_handler_uses_annotation_names_only():
+    class Configured(FieldRouteEvaluator):
+        label: ClassVar[str] = "fixed"
+
+    assert Configured(label="local").label == "local"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("name", ["enhance", "evaluate", "runnable", "typo"])
+def test_invalid_options_fail_before_building_the_runnable(name):
+    builder = FakeRunnableBuilder(async_result={})
+    with pytest.raises(TypeError, match=name):
+        FieldRouteEvaluator(runnable_builder=builder, **{name: "unexpected"})
+    assert builder.configure_calls == 0
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "method", [StateCommander.command, StateEnhancer.enhance, StateEvaluator.evaluate]
+)
+def test_abstract_handlers_require_positional_state(method):
+    signature = inspect.signature(method)
+    with pytest.raises(TypeError, match="state"):
+        signature.bind(object())
+    signature.bind(object(), {}, config={})
+
+
+@pytest.mark.unit
 def test_open_ended_options_are_declared_as_a_dict() -> None:
     class ConfigurableEnhancer(StateEnhancer):
         options: dict[str, Any]
 
-        def enhance(self, state: Any) -> dict[str, Any]:
+        def enhance(self, state: FrankTestState) -> dict[str, Any]:
             return dict(self.options)
 
     enhancer = ConfigurableEnhancer(options={"strict": True, "k": 3})
 
-    assert enhancer.enhance({}) == {"strict": True, "k": 3}
+    assert enhancer.enhance({"messages": []}) == {"strict": True, "k": 3}

@@ -73,10 +73,7 @@ class LocalVectorStoreAdaptiveRAGConfigGraph(GraphLayout):
 
         return {
             "CONFIG_NODES": load_node_registry(settings.config_nodes_file_path),
-            "RETRIEVER_CHAIN": MultimodalRetriever(
-                model=model,
-                retriever=raw_retriever,
-            ),
+            "RETRIEVER_CHAIN": MultimodalRetriever(retriever=raw_retriever),
             "GENERATION_CHAIN": MultimodalGeneration(model=model),
             "GRADE_STRUCTURED_CHAIN": StructuredGradeDocument(
                 model=model,
@@ -104,17 +101,17 @@ class LocalVectorStoreAdaptiveRAGConfigGraph(GraphLayout):
         )
 
         ## EDGES
-        self._EDGE_1 = SimpleEdge(node_source=START, node_path=self.RETRIEVER_NODE.name)
+        self._EDGE_1 = SimpleEdge(start_key=START, end_key=self.RETRIEVER_NODE.name)
         self._EDGE_2 = ConditionalEdge(
             evaluator=GradeRewriteGenerate(self.GRADE_STRUCTURED_CHAIN),
-            map_dict={
+            path_map={
                 "generate": self.GENERATION_NODE.name,
                 "rewrite": self.REWRITE_NODE.name,
             },
-            node_source=self.RETRIEVER_NODE.name,
+            source=self.RETRIEVER_NODE.name,
         )
-        self._EDGE_3 = SimpleEdge(node_source=self.GENERATION_NODE.name, node_path=END)
+        self._EDGE_3 = SimpleEdge(start_key=self.GENERATION_NODE.name, end_key=END)
         self._EDGE_4 = SimpleEdge(
-            node_source=self.REWRITE_NODE.name,
-            node_path=self.RETRIEVER_NODE.name,
+            start_key=self.REWRITE_NODE.name,
+            end_key=self.RETRIEVER_NODE.name,
         )
