@@ -30,6 +30,7 @@ Requires Python 3.12.3+ and `uv`. The examples run against Ollama by default; se
 | Page | Type | Description |
 | --- | --- | --- |
 | [architecture.md](docs/architecture.md) | Concept | Layers, the dependency rule, the `frankstate` assembly lifecycle, entity contracts and invariants |
+| [SDK specifications](openspec/specs/) | OpenSpec | Observable contracts from entities through `WorkflowBuilder`; [contributor workflow](docs/ways-of-working.md#sdk-specifications) |
 | [llm-services.md](docs/llm-services.md) | Concept | `config_llms.yaml` as the single provider entry point: one runtime per `launch` key, secrets through settings, `use_responses_api` |
 | [examples.md](docs/examples.md) | Guide | The four layouts, the `databricks` / `mcp` install profiles, tools declared in `config_nodes.yaml`, the human-in-the-loop pause, logging, the MCP and Functions services |
 | [ways-of-working.md](docs/ways-of-working.md) | Guide | `make ci`, Conventional Commits and what each type releases, the PR standard, the comment-ratio and OKF rules |

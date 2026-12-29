@@ -8,7 +8,8 @@ Read this before touching code. Architecture and the dependency rule live in
 
 | Path | Watch out for |
 | --- | --- |
-| `src/frankstate/` | The published wheel and the only public API. Any change is consumer-facing, and **the PR title's type is the version bump**: `feat` → minor, `fix` → patch, `!` → minor while 0.x. The root exports only `WorkflowBuilder`; `entity` and `managers` export nothing. It is an assembler: LangGraph options travel as `**kwargs` (`WorkflowBuilder(...)` → `StateGraph`, `compile(...)` → `StateGraph.compile`), never as parameters of its own. Handler kwargs are declared by class annotations on the subclass; frankstate raises only for what LangGraph cannot see |
+| `src/frankstate/` | The published wheel and the only public API. Any change is consumer-facing, and **the PR title's type is the version bump**: `feat` → minor, `fix` → patch, `!` → minor while 0.x. The root exports only `WorkflowBuilder`; `entity` and `managers` export nothing. The caller supplies `StateGraph`; `WorkflowBuilder` exposes its bound `compile` method. Nodes and edges forward native options as `**kwargs`. Handler kwargs are declared by class annotations on the subclass; frankstate raises only for what LangGraph cannot see |
+| `openspec/specs/` | SDK contracts. Start with `README-pypi.md` and check behavior against code and tests. Follow `docs/ways-of-working.md#sdk-specifications` for changes. |
 | `pyproject.toml` dependency groups | `databricks` and `mcp` are declared conflicting (`mcp<2` vs `mcp>=2`): sync one, never both. `make install-dev` is the quality env, `make install-mcp` the MCP env; `uv export --all-groups` fails by design |
 | `src/core_ai_examples/config/settings.py` | The one door to configuration paths **and secrets**. `resolve_secret(name)` is how any code reaches a secret (env, then `.env`, then Key Vault only when `AZURE_KEY_VAULT_NAME` names one; otherwise a `LookupError` naming the variable); flagged `AzureSettings` fields fall back the same way. It imports `core_ai_examples.utils.secrets` and nothing else imports it |
 | `src/core_ai_examples/config/config_llms.yaml` | Data, never code: kwargs and `{secret: NAME}` names. One runtime per `launch` key; a key without its `<provider>.<kind>` section fails at launch, on purpose. `use_responses_api` is declared here per section, not defaulted in Python. `launch()` builds every key at once, so the shipped file keeps every key on `ollama`: `databricks` only works in an env synced with that group |
@@ -28,6 +29,7 @@ Read this before touching code. Architecture and the dependency rule live in
 make help                      # every target
 make install-dev | install-mcp # the quality env (examples + databricks) or the mcp env (examples + mcp)
 make ci                        # everything the quality job runs, in CI order — run before pushing
+make spec-check                # local OpenSpec validation for SDK contracts
 make type test-mcp             # in the mcp env: what the mcp job runs
 make lint | format | format-check | type | test | test-frankstate | cov | cov-frankstate
 make comment-ratio | yaml-check | audit | pre-commit | build
@@ -61,7 +63,7 @@ python main.py --layout simple_oak
 
 | If you change… | Also update… |
 | --- | --- |
-| The `src/frankstate` public surface | its tests and doubles, `README-pypi.md`, `docs/architecture.md`; state it in the PR body |
+| The `src/frankstate` public surface | affected OpenSpec contracts, tests and doubles, `README-pypi.md`, `docs/architecture.md`; state it in the PR body |
 | `llm_services.py` | the `channel-planning` homologue, `config_llms.yaml`, `tests/unit_test/examples/services/test_llm_services.py`, `docs/llm-services.md` |
 | `config_llms.yaml` | `tests/unit_test/examples/config/test_config_llms_yaml.py` builds every launch key; `.env.example` if a secret name is new |
 | `core_ai_examples/config/settings.py` | `tests/unit_test/examples/config/test_core_settings.py`, `.env.example`, `tests/unit_test/examples/conftest.py`'s managed env list |

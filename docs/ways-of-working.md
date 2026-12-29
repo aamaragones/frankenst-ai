@@ -5,7 +5,7 @@ description: Layers and what may import what, the Makefile as the single interfa
 tags: [ways-of-working, conventional-commits, pull-requests, ci, documentation]
 generated:
     by: OpenCode/gpt-6.3-astra
-    at: "2026-12-28T13:38:04Z"
+    at: "2026-12-29T19:11:28Z"
 ---
 
 # Ways of Working
@@ -51,6 +51,24 @@ Dependabot groups weekly minor and patch updates into one PR per ecosystem
 (`github-actions` and `uv`). Major versions get individual PRs. Security updates
 are independent of these weekly groups. Review the dependency diff and CI results
 before merging, especially when several packages share `uv.lock`.
+
+## SDK specifications
+
+[OpenSpec](../openspec/specs/) describes the SDK's current behavior. Start with
+[the consumer README](../README-pypi.md), then check the relevant contracts,
+implementation and tests. Keep example applications outside this scope.
+
+For changes to SDK behavior, use the [OpenSpec CLI](https://github.com/Fission-AI/OpenSpec)
+(tested with 2.5.0) from the repository root:
+
+1. Run `openspec new change <name>` and describe the affected requirements in
+   `openspec/changes/<name>/`. Keep scenarios short and identify their tests.
+2. Run `make spec-check` for structure and `make test-frankstate` for behavior.
+   Resolve discrepancies before changing a public contract.
+3. After acceptance, run `openspec archive <name>` and repeat `make spec-check`.
+
+The CLI is a local contributor tool. Installing the wheel and running `make ci`
+require no OpenSpec installation.
 
 ## Conventional Commits
 

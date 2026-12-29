@@ -8,6 +8,7 @@ license: MIT
 # SDK
 
 * [Architecture](architecture.md) - Package boundaries, dependency rules and the LangGraph assembly lifecycle.
+* [SDK specifications](../openspec/specs/) - OpenSpec requirements and scenarios for the published package.
 
 # Reference application
 

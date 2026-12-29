@@ -53,6 +53,10 @@ test: ## Run every test
 test-frankstate: ## Run only the published slice's tests
 	uv run --locked --no-default-groups --group test pytest -q $(FRANKSTATE_TESTS)
 
+.PHONY: spec-check
+spec-check: ## Validate SDK contracts with the OpenSpec CLI
+	openspec validate --all --strict
+
 .PHONY: compatibility
 compatibility: ## Test the installed package against dependency floors and latest compatible releases
 	@set -e; wheel_dir=$$(mktemp -d); \
