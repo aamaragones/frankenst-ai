@@ -35,7 +35,7 @@ from frankstate.entity.node import CommandNode, SimpleNode, ToolGraphNode
 
 # NOTE: This is an example implementation for illustration purposes
 # NOTE: Here you can add other subgraphs as nodes
-class OakHumanLoopConfigGraph(GraphLayout):
+class OakHumanLoopLayout(GraphLayout):
     """Tool-calling agent layout with an explicit human review step.
 
     State expectations:

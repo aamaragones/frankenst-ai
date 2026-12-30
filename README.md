@@ -32,7 +32,7 @@ Requires Python 3.12.3+ and `uv`. The examples run against Ollama by default; se
 | [architecture.md](docs/architecture.md) | Concept | Layers, the dependency rule, the `frankstate` assembly lifecycle, entity contracts and invariants |
 | [SDK specifications](openspec/specs/) | OpenSpec | Observable contracts from entities through `WorkflowBuilder`; [contributor workflow](docs/ways-of-working.md#sdk-specifications) |
 | [llm-services.md](docs/llm-services.md) | Concept | `config_llms.yaml` as the single provider entry point: one runtime per `launch` key, secrets through settings, `use_responses_api` |
-| [examples.md](docs/examples.md) | Guide | Local, Azure, Databricks and MCP profiles, the four layouts, tool configuration, human review, logging and services |
+| [examples.md](docs/examples.md) | Guide | Start with the [offline Pokédex](research/demo_state_enhancers_pokedex_lookup.ipynb), then explore agents, human review, RAG and provider profiles |
 | [ways-of-working.md](docs/ways-of-working.md) | Guide | `make ci`, Conventional Commits and what each type releases, the PR standard, the comment-ratio and OKF rules |
 | [release.md](docs/release.md) | Runbook | Branch protection, release eligibility, GitHub Releases and PyPI recovery |
 

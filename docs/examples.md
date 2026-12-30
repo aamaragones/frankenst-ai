@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: Reference examples
-description: Run the four GraphLayouts in core_ai_examples, choose an install profile, configure tools and logging, review tool calls and deploy the MCP and Azure Functions services.
+description: Run the offline Pokédex and agent layouts, choose an install profile, configure tools and logging, review tool calls and deploy the MCP and Azure Functions services.
 tags: [examples, layouts, ollama, azure, langgraph, interrupt, mcp, logging]
 generated:
     by: OpenCode/gpt-6.3-astra
@@ -50,6 +50,34 @@ The model names come from the yaml, not from this page: when they diverge the ya
 right. Document processing for the RAG layouts also needs `poppler-utils` and
 `tesseract-ocr` from the system package manager.
 
+## First lesson: state projection with a local Pokédex
+
+After `make install-dev`, open [demo_state_enhancers_pokedex_lookup.ipynb](../research/demo_state_enhancers_pokedex_lookup.ipynb)
+with the `.venv` kernel. This lesson needs no Ollama process, downloads or credentials.
+
+```mermaid
+flowchart LR
+    START --> normalize --> lookup --> format --> END
+```
+
+`StateGraph` accepts `{"query": "  cHaRmAnDeR  "}`. Inspect the normalized
+key and the full record with `astream(stream_mode="updates")`. In a second run,
+`ainvoke` returns only `{"found": true, "name": "Charmander", "evolutions": ["Charmeleon"]}`.
+The output schema limits the final result; intermediate updates remain visible.
+
+The notebook then builds a second graph for moves. Both graphs run the same
+`NormalizeSpeciesName` and `LookupSpecies` state enhancers through `SimpleNode`.
+The evolution graph finishes with `format_evolutions`;
+the move graph finishes with `list_moves` and returns `{"moves": ["Scratch", "Ember"]}`.
+The final cell saves [pokedex_lookup.md](../artifacts/layouts/pokedex_lookup.md)
+and [pokedex_moves.md](../artifacts/layouts/pokedex_moves.md) from the compiled graphs.
+
+The [local catalog](../src/core_ai_examples/utils/assets/pokedex.yaml) contains twelve
+species, immediate evolution links, sample moves in a fixed order, base Attack
+and Speed. Eevee has its three original branches. Flareon's missing Speed
+represents unknown data. No level, damage or type modifiers apply in this lesson.
+`found` distinguishes a final stage from a name outside the catalog.
+
 ## Isolated cloud demos
 
 Select the indicated kernel and run from the repository root with `src` on
@@ -92,12 +120,14 @@ print((await model.ainvoke("Name one evolution of Eevee.")).content)
 
 | Layout | Class | Pattern | Needs |
 | --- | --- | --- | --- |
-| `simple_oak` | `SimpleOakConfigGraph` | agent + tool loop | `model` |
-| `oak_human_loop` | `OakHumanLoopConfigGraph` | agent + human review before a sensitive tool | `low_model`, a checkpointer at `compile()` |
-| `local_vectorstore_rag` | `LocalVectorstoreAdaptiveRAGConfigGraph` | adaptive RAG over a local Chroma store | `model`, `embeddings` |
-| `ai_search_rag` | `AISearchAdaptiveRAGConfigGraph` | adaptive RAG over Azure AI Search | Azure profile, `model`, `embeddings`, `AZURE_SEARCH_*` |
+| [`pokedex_lookup`](../research/demo_state_enhancers_pokedex_lookup.ipynb) | `PokedexLookupLayout` | `input_schema` / `output_schema`: inspect internal updates and verify the projected result | Local data only |
+| [`pokedex_moves`](../research/demo_state_enhancers_pokedex_lookup.ipynb) | `PokedexMovesLayout` | Reuse the lookup handlers and return moves | Local data only |
+| `simple_oak` | `SimpleOakLayout` | agent + tool loop | `model` |
+| `oak_human_loop` | `OakHumanLoopLayout` | agent + human review before a sensitive tool | `low_model`, a checkpointer at `compile()` |
+| `local_vectorstore_rag` | `LocalVectorStoreAdaptiveRAGLayout` | adaptive RAG over a local Chroma store | `model`, `embeddings` |
+| `ai_search_rag` | `AISearchAdaptiveRAGLayout` | adaptive RAG over Azure AI Search | Azure profile, `model`, `embeddings`, `AZURE_SEARCH_*` |
 
-Every layout follows the two-phase contract: `build_runtime()` asks
+The model-backed layouts follow the two-phase contract: `build_runtime()` asks
 `LLMServices.launch().require(...)` for its clients and builds the runnable builders;
 `layout()` declares nodes and edges, reading node names from `config_nodes.yaml` through
 `load_node_registry()`. A typo in that yaml fails on load, not inside `compile()`.
@@ -110,7 +140,13 @@ fails `build_runtime()`.
 
 ## Render a layout
 
-Browse the diagrams in `artifacts/layouts/` or call
+Every notebook saves its compiled layouts as `artifacts/layouts/<layout_id>.md`
+using `save_layout_diagram(layout_id, graph)`. GitHub renders the Mermaid block
+directly. Re-running the notebook refreshes the same file. Browse
+[Simple Oak](../artifacts/layouts/simple_oak.md),
+[human review](../artifacts/layouts/oak_human_loop.md),
+[local RAG](../artifacts/layouts/local_vectorstore_rag.md) or
+[Azure AI Search](../artifacts/layouts/ai_search_rag.md), or call
 `builder.to_mermaid(builder.compile(), with_metadata=True)` on a configured
 `WorkflowBuilder` to inspect the topology in a notebook.
 
@@ -119,10 +155,10 @@ Browse the diagrams in `artifacts/layouts/` or call
 ```python
 from langgraph.graph import StateGraph
 from frankstate import WorkflowBuilder
-from core_ai_examples.config.graph_layout.simple_oak_config_graph import SimpleOakConfigGraph
+from core_ai_examples.config.graph_layout.simple_oak_graph import SimpleOakLayout
 from core_ai_examples.schemas.stategraph.stategraph import SharedState
 
-builder = WorkflowBuilder(layout=SimpleOakConfigGraph, workflow=StateGraph(SharedState))
+builder = WorkflowBuilder(layout=SimpleOakLayout, workflow=StateGraph(SharedState))
 graph = builder.compile()
 graph.invoke({"messages": [("user", "Which Pokémon evolves from Charmander?")]})
 ```
@@ -140,10 +176,10 @@ sees, the decision what they answer, validated by LangGraph before the node resu
 ```python
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
-from core_ai_examples.config.graph_layout.oak_human_loop_config_graph import OakHumanLoopConfigGraph
+from core_ai_examples.config.graph_layout.oak_human_loop_graph import OakHumanLoopLayout
 
 builder = WorkflowBuilder(
-    layout=OakHumanLoopConfigGraph,
+    layout=OakHumanLoopLayout,
     workflow=StateGraph(state_schema=SharedState),
 )
 graph = builder.compile(checkpointer=InMemorySaver())
@@ -156,7 +192,7 @@ graph.invoke(Command(resume={"action": "maybe"}), config)   # pydantic.Validatio
 ```
 
 `continue` releases the pending tool calls; `feedback` answers them with the reviewer's
-text and sends the agent round again. `research/demo_human_in_the_loop.ipynb` runs it.
+text and sends the agent round again. [Run the review demo](../research/demo_interrupt_oak_human_loop.ipynb).
 
 ## Configuration and secrets
 
@@ -190,7 +226,7 @@ carries a system prompt.
 - **MCP server** (`mcp` env): `make mcp-server` runs `core_ai_examples.services.mcp.server_oaklang_agent`
   on port 8000; the root `Dockerfile` runs the same process. A human-review pause ends
   the tool call with the review question, since nothing resumes it over MCP. The client
-  side is `langchain.mcp.MCPAdapter`, in `research/demo_graphs_comunication_mpc_tools.ipynb`.
+  side is `langchain.mcp.MCPAdapter`, in the [MCP tools demo](../research/demo_mcp_tools_oak_human_loop.ipynb).
 - **Azure Functions** (`src/core_ai_examples/services/functions/`): an EventGrid indexer
   and two MCP tools. The container copies `function_app.py` and `host.json` to
   `/home/site/wwwroot`. Blueprints use the same package imports in the checkout

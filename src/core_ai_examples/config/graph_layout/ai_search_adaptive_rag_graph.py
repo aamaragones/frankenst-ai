@@ -1,7 +1,9 @@
-"""Adaptive RAG layout backed by the local Chroma store."""
+"""Adaptive RAG layout backed by Azure AI Search."""
 
 from typing import Any
 
+from azure.core.credentials import AzureKeyCredential
+from azure.search.documents import SearchClient
 from langgraph.graph import END, START
 
 from core_ai_examples.components.edges.evaluators.grade_rewrite_generate import (
@@ -10,20 +12,17 @@ from core_ai_examples.components.edges.evaluators.grade_rewrite_generate import 
 from core_ai_examples.components.nodes.enhancers.generate_answer_ainvoke import (
     GenerateAnswerAsyncInvoke,
 )
-from core_ai_examples.components.nodes.enhancers.retrieve_context_ainvoke import (
-    RetrieveContextAsyncInvoke,
+from core_ai_examples.components.nodes.enhancers.retrieve_context_ai_search import (
+    RetrieveContextAISearch,
 )
 from core_ai_examples.components.nodes.enhancers.rewrite_question_ainvoke import (
     RewriteQuestionAsyncInvoke,
 )
-from core_ai_examples.components.retrievers.langchain_chroma_multivector_retriever.langchain_chroma_multivector_retriever import (
-    LangchainChromaMultiVectorRetriever,
+from core_ai_examples.components.retrievers.ai_search_multivector_retriever.ai_search_multivector_retriever import (
+    AISearchMultiVectorRetriever,
 )
 from core_ai_examples.components.runnables.multimodal_generation.multimodal_generation import (
     MultimodalGeneration,
-)
-from core_ai_examples.components.runnables.multimodal_retriever.multimodal_retriever import (
-    MultimodalRetriever,
 )
 from core_ai_examples.components.runnables.rewrite_question.rewrite_question import (
     RewriteQuestion,
@@ -42,8 +41,8 @@ from frankstate.entity.node import SimpleNode
 
 # NOTE: This is an example implementation for illustration purposes
 # NOTE: Here you can add other subgraphs as nodes
-class LocalVectorStoreAdaptiveRAGConfigGraph(GraphLayout):
-    """Adaptive RAG layout backed by a local vector store retriever.
+class AISearchAdaptiveRAGLayout(GraphLayout):
+    """Adaptive RAG layout backed by Azure AI Search.
 
     State expectations:
         - Uses `RAGState` or a compatible schema with `messages`, `question`,
@@ -54,26 +53,42 @@ class LocalVectorStoreAdaptiveRAGConfigGraph(GraphLayout):
         Rewrite -> Retriever
         Generation -> END
 
-    This layout is the reference pattern for local multimodal retrieval loops.
+    Use this layout when retrieval is delegated to Azure AI Search instead of a
+    local vector store.
     """
 
     CONFIG_NODES: dict[str, Any]
-    RETRIEVER_CHAIN: MultimodalRetriever
     GENERATION_CHAIN: MultimodalGeneration
     GRADE_STRUCTURED_CHAIN: StructuredGradeDocument
     REWRITE_CHAIN: RewriteQuestion
+    RAW_RETRIEVER: AISearchMultiVectorRetriever
+
+    INDEX_NAME = "demo-rag-multimodal-index"
 
     def build_runtime(self) -> dict[str, Any]:
         settings = get_settings()
         model, embeddings = LLMServices.launch().require("model", "embeddings")
 
-        raw_retriever = LangchainChromaMultiVectorRetriever(
+        service_endpoint = settings.azure.search_service_endpoint
+        api_key = settings.azure.search_api_key_value
+        if service_endpoint is None or api_key is None:
+            raise RuntimeError(
+                "Azure AI Search is not configured: set AZURE_SEARCH_SERVICE_ENDPOINT "
+                "and AZURE_SEARCH_API_KEY."
+            )
+        search_client = SearchClient(
+            service_endpoint,
+            self.INDEX_NAME,
+            AzureKeyCredential(api_key),
+        )
+        raw_retriever = AISearchMultiVectorRetriever(
             embeddings=embeddings,
-        ).get_retriever()
+            search_client=search_client,
+        )
 
         return {
             "CONFIG_NODES": load_node_registry(settings.config_nodes_file_path),
-            "RETRIEVER_CHAIN": MultimodalRetriever(retriever=raw_retriever),
+            "RAW_RETRIEVER": raw_retriever,
             "GENERATION_CHAIN": MultimodalGeneration(model=model),
             "GRADE_STRUCTURED_CHAIN": StructuredGradeDocument(
                 model=model,
@@ -90,7 +105,7 @@ class LocalVectorStoreAdaptiveRAGConfigGraph(GraphLayout):
             metadata=self.CONFIG_NODES["GENERATION_NODE"]["metadata"],
         )
         self.RETRIEVER_NODE = SimpleNode(
-            enhancer=RetrieveContextAsyncInvoke(self.RETRIEVER_CHAIN),
+            enhancer=RetrieveContextAISearch(retriever=self.RAW_RETRIEVER),
             name=self.CONFIG_NODES["RETRIEVER_NODE"]["name"],
             metadata=self.CONFIG_NODES["RETRIEVER_NODE"]["metadata"],
         )

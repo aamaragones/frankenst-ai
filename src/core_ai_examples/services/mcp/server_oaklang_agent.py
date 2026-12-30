@@ -11,11 +11,11 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import StateGraph
 
-from core_ai_examples.config.graph_layout.local_vectorstore_adaptive_rag_config_graph import (
-    LocalVectorStoreAdaptiveRAGConfigGraph,
+from core_ai_examples.config.graph_layout.local_vectorstore_adaptive_rag_graph import (
+    LocalVectorStoreAdaptiveRAGLayout,
 )
-from core_ai_examples.config.graph_layout.oak_human_loop_config_graph import (
-    OakHumanLoopConfigGraph,
+from core_ai_examples.config.graph_layout.oak_human_loop_graph import (
+    OakHumanLoopLayout,
 )
 from core_ai_examples.schemas.stategraph.ragstategraph import RAGState
 from core_ai_examples.schemas.stategraph.stategraph import SharedState
@@ -36,7 +36,7 @@ async def run_oaklang_agent(input: str, headers: Mapping[str, str]) -> str:
         return "Unauthorized: Invalid permission to access OakLangAgent."
 
     graph = WorkflowBuilder(
-        layout=OakHumanLoopConfigGraph, workflow=StateGraph(state_schema=SharedState)
+        layout=OakHumanLoopLayout, workflow=StateGraph(state_schema=SharedState)
     ).compile(checkpointer=InMemorySaver())
     config: RunnableConfig = {"configurable": {"thread_id": str(uuid4())}}
     response = await graph.ainvoke({"messages": [HumanMessage(content=input)]}, config)
@@ -47,7 +47,7 @@ async def run_oaklang_agent(input: str, headers: Mapping[str, str]) -> str:
 
 async def run_adaptive_rag(input: str) -> str:
     graph = WorkflowBuilder(
-        layout=LocalVectorStoreAdaptiveRAGConfigGraph,
+        layout=LocalVectorStoreAdaptiveRAGLayout,
         workflow=StateGraph(state_schema=RAGState, input_schema=SharedState),
     ).compile()
     response = await graph.ainvoke({"messages": [HumanMessage(content=input)]})

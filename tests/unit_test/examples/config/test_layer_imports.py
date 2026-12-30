@@ -68,6 +68,26 @@ def test_components_and_schemas_do_not_import_services_or_layouts(layer: str) ->
         }, path
 
 
+def test_components_live_in_their_role_subpackages() -> None:
+    components = EXAMPLES / "components"
+    assert {path.name for path in components.glob("*.py")} == {"__init__.py"}
+
+
+def test_each_graph_module_declares_one_independent_layout() -> None:
+    for path in (EXAMPLES / "config" / "graph_layout").glob("*_graph.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
+        assert len(classes) == 1, path
+        layout = classes[0]
+        assert [ast.unparse(base) for base in layout.bases] == ["GraphLayout"], path
+        methods = {
+            node.name
+            for node in layout.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        assert methods == {"build_runtime", "layout"}, path
+
+
 def test_utils_never_import_services_or_cores() -> None:
     for path in (EXAMPLES / "utils").rglob("*.py"):
         assert not _layers(path) & {"services", "components", "schemas"}, path

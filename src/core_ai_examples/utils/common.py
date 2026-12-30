@@ -12,6 +12,7 @@ from langgraph.types import Command
 
 from core_ai_examples.config.settings import get_settings
 from core_ai_examples.utils.config_loader import read_text_resource
+from frankstate import WorkflowBuilder
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +90,18 @@ def save_text_to_artifact(
         f.write(content)
 
     return file_path
+
+
+def save_layout_diagram(
+    layout_id: str, graph: CompiledStateGraph[Any, Any, Any, Any]
+) -> Path:
+    """Save a compiled topology as a GitHub-renderable Markdown diagram."""
+    directory = get_default_artifacts_directory() / "layouts"
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{layout_id}.md"
+    diagram = WorkflowBuilder.to_mermaid(graph).rstrip()
+    path.write_text(f"# {layout_id}\n\n```mermaid\n{diagram}\n```\n", encoding="utf-8")
+    return path
 
 
 async def astream_updates(

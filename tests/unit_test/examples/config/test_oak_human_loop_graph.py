@@ -15,7 +15,7 @@ from core_ai_examples.components.nodes.commands.human_review_sensitive_tool_call
     HumanReviewSensitiveToolCall,
 )
 from core_ai_examples.config.graph_layout import (
-    oak_human_loop_config_graph as layout_module,
+    oak_human_loop_graph as layout_module,
 )
 from core_ai_examples.config.settings import get_settings
 from core_ai_examples.schemas.interrupt.human_review import HumanReviewDecision
@@ -51,7 +51,7 @@ def _publish(
 def _compile(published_runtime: Callable[..., LLMRuntime], *script: AIMessage) -> Any:
     _publish(published_runtime, *script)
     return WorkflowBuilder(
-        layout=layout_module.OakHumanLoopConfigGraph,
+        layout=layout_module.OakHumanLoopLayout,
         workflow=StateGraph(state_schema=SharedState),
     ).compile(checkpointer=InMemorySaver())
 
@@ -67,7 +67,7 @@ def test_build_runtime_binds_the_tools_the_registry_declares(
     model = _publish(published_runtime)
     registry = _registry()
 
-    runtime = layout_module.OakHumanLoopConfigGraph().build_runtime()
+    runtime = layout_module.OakHumanLoopLayout().build_runtime()
 
     assert set(runtime) == {"CONFIG_NODES", "OAKLANG_AGENT", "SENSITIVE_TOOLS"}
     assert runtime["OAKLANG_AGENT"].model is model
@@ -84,7 +84,7 @@ def test_layout_declares_nodes_and_edges_from_the_registry(
 ) -> None:
     _publish(published_runtime)
     registry = _registry()
-    layout = layout_module.OakHumanLoopConfigGraph()
+    layout = layout_module.OakHumanLoopLayout()
 
     nodes, edges = layout.get_nodes(), layout.get_edges()
 
@@ -117,7 +117,7 @@ def test_build_runtime_requires_the_low_model_runtime(
     published_runtime(model=cast(BaseChatModel, ScriptedToolCallingModel(DONE)))
 
     with pytest.raises(RuntimeError, match=r"declares no runtime for \['low_model'\]"):
-        layout_module.OakHumanLoopConfigGraph().build_runtime()
+        layout_module.OakHumanLoopLayout().build_runtime()
 
 
 @pytest.mark.parametrize(
@@ -136,7 +136,7 @@ def test_a_declared_tool_nobody_provides_fails_build_runtime(
     monkeypatch.setattr(layout_module, "load_node_registry", lambda _path: registry)
 
     with pytest.raises(LookupError, match="mega_evolve"):
-        layout_module.OakHumanLoopConfigGraph().build_runtime()
+        layout_module.OakHumanLoopLayout().build_runtime()
 
 
 def test_a_sensitive_tool_call_pauses_with_the_typed_request_and_schema(

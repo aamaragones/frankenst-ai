@@ -18,7 +18,7 @@ from core_ai_examples.components.runnables.oaklang_agent.oaklang_agent import (
     OakLangAgent,
 )
 from core_ai_examples.config.graph_layout import (
-    simple_oak_config_graph as simple_oak_module,
+    simple_oak_graph as simple_oak_module,
 )
 from core_ai_examples.config.settings import get_settings
 from core_ai_examples.schemas.stategraph.ragstategraph import RAGState
@@ -97,11 +97,11 @@ def _patch_simple_oak_runtime(
     return fake_model
 
 
-def test_simple_oak_config_graph_build_runtime_resolves_all_runtime_dependencies(
+def test_simple_oak_graph_build_runtime_resolves_all_runtime_dependencies(
     published_runtime: Callable[..., LLMRuntime],
 ) -> None:
     fake_model = _patch_simple_oak_runtime(published_runtime)
-    layout = simple_oak_module.SimpleOakConfigGraph()
+    layout = simple_oak_module.SimpleOakLayout()
 
     runtime = layout.build_runtime()
 
@@ -114,11 +114,11 @@ def test_simple_oak_config_graph_build_runtime_resolves_all_runtime_dependencies
     assert [tool.name for tool in runtime["OAKLANG_AGENT"].tools] == declared["tools"]  # type: ignore[index]
 
 
-def test_simple_oak_config_graph_declares_nodes_edges_and_runnable_builders(
+def test_simple_oak_graph_declares_nodes_edges_and_runnable_builders(
     published_runtime: Callable[..., LLMRuntime],
 ) -> None:
     _patch_simple_oak_runtime(published_runtime)
-    layout = simple_oak_module.SimpleOakConfigGraph()
+    layout = simple_oak_module.SimpleOakLayout()
 
     nodes = layout.get_nodes()
     edges = layout.get_edges()
@@ -144,12 +144,12 @@ def test_simple_oak_config_graph_declares_nodes_edges_and_runnable_builders(
     assert runnable_builders == [layout.OAKLANG_AGENT]
 
 
-def test_simple_oak_config_graph_compiles_and_runs_with_workflow_builder(
+def test_simple_oak_graph_compiles_and_runs_with_workflow_builder(
     published_runtime: Callable[..., LLMRuntime],
 ) -> None:
     _patch_simple_oak_runtime(published_runtime, response_content="oak-layout-response")
     builder = WorkflowBuilder(
-        layout=simple_oak_module.SimpleOakConfigGraph,
+        layout=simple_oak_module.SimpleOakLayout,
         workflow=StateGraph(state_schema=SharedState),
     )
 

@@ -19,6 +19,48 @@ one sanctioned exception are in [architecture.md](architecture.md), and a test
 enforces them. Choose a type that describes the change. Only commits that affect
 the distribution participate in version selection.
 
+## Developing reference examples
+
+These conventions apply to `core_ai_examples`. See [architecture.md](architecture.md#layers-and-the-dependency-rule)
+for dependency boundaries and [examples.md](examples.md) for running the demos.
+
+1. **Start with one observable behavior.** Name the LangGraph feature, the
+   question the lesson answers and the expected result in the examples table.
+   Keep provider variations together when they teach the same behavior.
+2. **Use one layout per module.** In `config/graph_layout/<name>_graph.py`,
+   subclass `GraphLayout` directly and name the class `<Name>Layout`, as in
+   `WorkflowBuilder(layout=SimpleOakLayout, workflow=workflow)`.
+   Resolve dependencies in `build_runtime()`
+   and declare every node and edge in `layout()`. Keep the topology readable
+   in one place. Avoid layout inheritance and helper methods such as
+   `result_node()` that hide part of the graph.
+3. **Reuse behavior across graphs.** Check existing handlers, tools, runnables
+   and compiled subgraphs first. Give each handler the smallest state input it
+   needs and return partial updates. For example, the
+   [evolution](../src/core_ai_examples/config/graph_layout/pokedex_lookup_graph.py)
+   and [moves](../src/core_ai_examples/config/graph_layout/pokedex_moves_graph.py)
+   layouts share `NormalizeSpeciesName` and `LookupSpecies` and declare separate
+   output nodes. Test the common updates and each public result.
+4. **Name modules by action.** Use `snake_case` under `nodes/enhancers/`,
+   `nodes/commands/`, `nodes/native/` or `edges/evaluators/`. Keep private
+   helpers beside the action. Group related actions by domain within those
+   directories when browsing becomes difficult. Use `# NOTE:` sparingly to
+   explain a non-obvious choice or a reuse boundary.
+5. **Keep the core lesson reproducible.** Prefer `ainvoke` and `astream` for
+   graph execution and await I/O. Keep pure transformations synchronous.
+   Run tests offline with deterministic inputs and doubles. Isolate live
+   Ollama, Azure, Databricks and MCP integrations in their documented profiles.
+6. **Publish an executable walkthrough.** Use
+   `research/demo_<feature>_<layout_id>.ipynb` per primary layout. A comparison
+   variant can share its lesson. Run from a fresh kernel and assert both a
+   successful result and a boundary case. Call `save_layout_diagram` for each
+   compiled graph to refresh `artifacts/layouts/<layout_id>.md`. Link the
+   notebook and diagrams from the examples guide.
+
+Review file placement with `tests/unit_test/examples/config/test_layer_imports.py`.
+These rules guide the reference application. Use [SDK specifications](#sdk-specifications)
+when a change affects the behavior published to SDK consumers.
+
 ## The Makefile is the single interface
 
 Install `uv`, GNU Make and `actionlint` 1.7.9. `make help` lists the local targets.

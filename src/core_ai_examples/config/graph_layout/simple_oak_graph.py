@@ -31,7 +31,7 @@ from frankstate.entity.node import SimpleNode, ToolGraphNode
 
 # NOTE: This is an example implementation for illustration purposes
 # NOTE: Here you can add other subgraphs as nodes
-class SimpleOakConfigGraph(GraphLayout):
+class SimpleOakLayout(GraphLayout):
     """Minimal agent-with-tools layout.
 
     State expectations:
