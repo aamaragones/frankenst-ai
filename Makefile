@@ -101,7 +101,9 @@ comment-ratio: ## Fail when '#' comment lines exceed COMMENT_RATIO_MAX of a file
 	uv run python .github/scripts/comment_ratio.py --max $(COMMENT_RATIO_MAX) --report-only src/frankstate src main.py .github/scripts
 
 yaml-check: ## Fail on any .yml file (house rule: .yaml)
-	@BAD=$$(find . -name '*.yml' -not -path './.venv/*' -not -path './.venv-azure/*' -not -path './.venv-databricks/*' -not -path './node_modules/*' -not -path './.git/*'); \
+	@BAD=$$(find . \( -path './.venv' -o -path './.venv-azure' -o -path './.venv-databricks' \
+		-o -path './.venv-mcp' -o -path './.mypy_cache' -o -path './node_modules' -o -path './.git' \) \
+		-prune -o -name '*.yml' -print); \
 	test -z "$$BAD" || { echo "Use .yaml, not .yml:"; echo "$$BAD"; exit 1; }
 
 audit: ## pip-audit over the locked runtime dependencies (AUDIT_IGNORE lists accepted advisories)

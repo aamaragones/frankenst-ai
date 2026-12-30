@@ -5,7 +5,7 @@ description: Run the offline Pokédex and agent layouts, choose an install profi
 tags: [examples, layouts, ollama, azure, langgraph, interrupt, mcp, logging]
 generated:
     by: OpenCode/gpt-6.3-astra
-    at: "2026-12-29T19:06:16Z"
+    at: "2026-12-30T17:12:25Z"
 ---
 
 # Reference examples
@@ -162,11 +162,22 @@ print((await model.ainvoke("Name one evolution of Eevee.")).content)
 | [`local_vectorstore_rag`](../research/demo_multimodal_local_rag.ipynb) | Answers questions using text passages and original images from local PDFs. | `LocalVectorStoreAdaptiveRAGLayout` | Grade retrieved evidence and rewrite the query once if needed | Vision `model`, `embeddings` |
 | [`ai_search_rag`](../research/demo_retry_policy_ai_search_rag.ipynb) | Answers questions using documents retrieved from Azure AI Search. | `AISearchAdaptiveRAGLayout` | Retry a transient search failure once with `RetryPolicy` | Azure profile, `model`, `embeddings`, `AZURE_SEARCH_*` |
 
-The last column describes live execution. Run the notebooks in order with
-scripted models first. Lessons 01–04 use `make install-dev`; lesson 05
-uses `make install-azure` for the SDK and replaces the search client with a
-double. Lesson 04 runs the local Ollama experiment by default. Skip cells
-tagged `live` for offline execution. Lesson 02 has an optional `run_ollama` cell.
+The last column describes live execution. Use `make install-dev` for local
+lessons, `make install-azure` for AI Search and `make install-databricks`
+for MLflow. The optional MCP section in Simple Oak needs `make install-mcp`.
+Skip cells tagged `live` for offline execution. Local multimodal RAG runs
+the Ollama experiment by default. Simple Oak has an optional `run_ollama` cell.
+
+### Reproduce the offline lessons
+
+Run `make test` for local examples, `make test-azure` and `make test-databricks`
+for their respective environments, and `make type test-mcp` after installing
+the MCP profile in isolation. [Notebook tests](../tests/integration_test/test_example_notebooks.py)
+execute each lesson in a fresh namespace, hide cloud configuration, block
+external Python socket connections and compare the generated Mermaid files
+byte for byte. The MCP demonstration uses a temporary loopback listener.
+The Databricks exercise intercepts HTTP before network I/O. Use the
+[README index](../README.md#pokémon-examples) to follow the teaching order.
 
 Oak reads the local Pokédex by default. `random_movements` returns the recorded
 moves in catalog order. Missing species return an empty list. To query PokéAPI
@@ -178,14 +189,14 @@ perform no network calls.
 
 ### Retrieval and retry limits
 
-The offline exercise in lesson 04 indexes two field notes in a temporary
+The offline multimodal RAG exercise indexes two field notes in a temporary
 Chroma collection and deletes it in `finally`. Its embedding tracks species presence.
 An empty or irrelevant result triggers one rewrite. A second miss ends at
 `NoEvidence` and skips generation.
 
 ### EP003: multimodal retrieval on local Ollama
 
-Open [lesson 04](../research/demo_multimodal_local_rag.ipynb)
+Open [local multimodal RAG](../research/demo_multimodal_local_rag.ipynb)
 and run all cells with the local kernel and Ollama running.
 This section uses `artifacts/rag_docs/EP003 - Ash Catches a Pokémon.pdf`,
 Qwen for vision and generation, and embeddinggemma for vector search.
@@ -209,11 +220,11 @@ an existing index. For a fresh build, stop the kernel and move both directories
 aside together. This also applies to older indexes without `content_type` on
 their vectors, which cannot support the lesson's modality filters.
 
-Lesson 05 tests a timeout, invalid input and a persistent outage. Each search
+The AI Search lesson tests a timeout, invalid input and a persistent outage. Each search
 gets at most two attempts, including the first. The Azure client's own retries
 are disabled. A live run requires the Azure profile, `AZURE_SEARCH_SERVICE_ENDPOINT`,
 `AZURE_SEARCH_API_KEY`, an existing `demo-rag-multimodal-index` and embeddings
-compatible with the index. Use lesson 04 for local retrieval.
+compatible with the index. Use the multimodal RAG lesson for local retrieval.
 
 Every example loads [config_nodes.yaml](../src/core_ai_examples/config/config_nodes.yaml)
 with `load_node_registry()` in `build_runtime()`. Model-backed layouts also request
@@ -276,9 +287,23 @@ await graph.ainvoke({"messages": [("user", "Which Pokémon evolves from Charmand
                     {"recursion_limit": 6})
 ```
 
-`graph` is a native LangGraph `CompiledStateGraph`. The notebooks under `research/` walk
-through each layout interactively. The integration suite executes the offline
-Oak and RAG cells and checks their diagrams against the committed Markdown.
+`graph` is a native LangGraph `CompiledStateGraph`. This example uses the configured
+chat model. For a first run without a model, use the [offline lookup](../README.md#run-a-first-graph-offline).
+
+### Choose what to reuse
+
+| What you want to share | Example | What to inspect |
+| --- | --- | --- |
+| A state update | [Pokédex](../research/demo_state_enhancers_pokedex_lookup.ipynb) | Compare the first two updates in the lookup and moves graphs. Each graph chooses its own final handler and output schema. |
+| A calculation inside a worker | [Gym Team Planner](../research/demo_map_reduce_gym_team_planner.ipynb) | `ScoreMatchup` receives `InspectMember` as a dependency. Each `Send` includes the original slot so ties can be resolved independently of completion order. |
+| A complete workflow | [Oak Router](../research/demo_conditional_routing_oak_router.ipynb) | Follow the decision from `START` to a `NativeNode` holding a compiled Pokédex graph. Compare the local route with the optional HTTP call. |
+| A workflow with private intermediate state | [League Review](../research/demo_subgraphs_league_review.ipynb) | Compare child stream events with the parent checkpoint. The parent receives the selected roster; intermediate scores stay in the planner. |
+
+Use `StateEvaluator` when a decision only selects destinations. A `ConditionalEdge`
+also accepts a callable or a LangChain `Runnable` as its path. `path_map` translates
+decision keys into registered node names. For an update and a routing decision in
+one step, use `StateCommander` with `CommandNode`. See the
+[routing contracts](architecture.md#routing-and-visualization).
 
 ## Human in the loop
 

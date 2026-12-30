@@ -132,6 +132,7 @@ celerybeat.pid
 .venv
 .venv-azure/
 .venv-databricks/
+.venv-mcp/
 env/
 venv/
 ENV/
