@@ -70,7 +70,11 @@ def offline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("ANONYMIZED_TELEMETRY", "False")
     monkeypatch.setenv("MLFLOW_DISABLE_AGENT_HINT", "1")
-    monkeypatch.setitem(DomainSettings.model_config, "env_file", None)
+    settings_classes = [DomainSettings]
+    while settings_classes:
+        settings_cls = settings_classes.pop()
+        monkeypatch.setitem(settings_cls.model_config, "env_file", None)
+        settings_classes.extend(settings_cls.__subclasses__())
     get_settings.cache_clear()
     blocked = []
 

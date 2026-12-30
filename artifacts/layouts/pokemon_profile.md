@@ -1,5 +1,7 @@
 # pokemon_profile
 
+`assemble` runs once, after both `types` and `evolution` finish. The two incoming arrows represent a single join.
+
 ```mermaid
 ---
 config:

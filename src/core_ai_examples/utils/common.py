@@ -93,14 +93,17 @@ def save_text_to_artifact(
 
 
 def save_layout_diagram(
-    layout_id: str, graph: CompiledStateGraph[Any, Any, Any, Any]
+    layout_id: str, graph: CompiledStateGraph[Any, Any, Any, Any], *, note: str = ""
 ) -> Path:
     """Save a compiled topology as a GitHub-renderable Markdown diagram."""
     directory = get_default_artifacts_directory() / "layouts"
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{layout_id}.md"
     diagram = WorkflowBuilder.to_mermaid(graph).rstrip()
-    path.write_text(f"# {layout_id}\n\n```mermaid\n{diagram}\n```\n", encoding="utf-8")
+    intro = f"{note}\n\n" if note else ""
+    path.write_text(
+        f"# {layout_id}\n\n{intro}```mermaid\n{diagram}\n```\n", encoding="utf-8"
+    )
     return path
 
 

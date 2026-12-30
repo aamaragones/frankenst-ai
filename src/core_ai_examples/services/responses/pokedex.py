@@ -63,7 +63,7 @@ class LookupEndpoint:
         try:
             body = await request.json()
             data = LookupRequest.model_validate(body)
-        except (ValidationError, json.JSONDecodeError):
+        except (ValidationError, json.JSONDecodeError, UnicodeDecodeError):
             return JSONResponse({"error": "Expected one user message"}, status_code=400)
         if data.model != self.target:
             return JSONResponse({"error": "Unknown target"}, status_code=404)

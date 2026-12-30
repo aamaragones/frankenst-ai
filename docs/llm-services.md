@@ -5,7 +5,7 @@ description: Provider-agnostic chat and embeddings runtimes (ollama, azure_ai, d
 tags: [llm-services, ollama, azure-ai, databricks, secrets, configuration, responses-api]
 generated:
     by: OpenCode/gpt-6.3-astra
-    at: "2026-12-28T09:22:30Z"
+    at: "2026-12-30T17:29:16Z"
 ---
 
 # LLM Services
@@ -103,10 +103,10 @@ and `AZURE_EMBEDDINGS_MODEL_NAME` as secrets.
 
 ### `use_responses_api`, and why the yaml owns it
 
-The flag is **data, declared per section**. The code used to default it to `False` for
-`azure_ai`, which made a deployment fact (whether a Foundry region serves
-`/v1/responses`) a Python constant; the yaml now says `false` for `azure_ai` and `true`
-for `databricks`, each with its reason next to it.
+The shipped `config_llms.yaml` sets `use_responses_api: true` for both
+`azure_ai.model` and `databricks.model`. `LLMServices` forwards the flag unchanged.
+If your Foundry deployment requires Chat Completions, set
+`azure_ai.model.use_responses_api` to `false` in that file before launching.
 
 Databricks needs it because the gateway model is a reasoning model and rejects
 function tools on the chat-completions route:

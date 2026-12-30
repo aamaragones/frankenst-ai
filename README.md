@@ -19,7 +19,7 @@ concrete way to consume it and is not part of the wheel.
 ## Install
 
 ```bash
-uv add frankstate                 # the package only; API notes in README-pypi.md
+uv add frankstate                 # inside an existing uv project
 ```
 
 ```bash

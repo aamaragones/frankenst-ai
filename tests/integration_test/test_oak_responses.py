@@ -27,6 +27,9 @@ def test_local_asgi_factory_rejects_bad_requests_and_serves_sse():
                 "input": [{"role": "user", "content": "Charmander"}],
             }
             assert (await client.post("/v1/responses", json={})).status_code == 400
+            malformed = await client.post("/v1/responses", content=b'{"input":"\xff"}')
+            assert malformed.status_code == 400
+            assert malformed.json() == {"error": "Expected one user message"}
             assert (
                 await client.post(
                     "/v1/responses", json={**data, "model": data["model"] + "-unknown"}
