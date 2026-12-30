@@ -7,7 +7,7 @@ from langgraph.graph import END, START
 from langgraph.prebuilt import ToolNode
 
 from core_ai_examples.components.edges.evaluators.route_human_node import RouteHumanNode
-from core_ai_examples.components.nodes.commands.human_review_sensitive_tool_call import (
+from core_ai_examples.components.nodes.commanders.human_review_sensitive_tool_call import (
     HumanReviewSensitiveToolCall,
 )
 from core_ai_examples.components.nodes.enhancers.simple_messages_ainvoke import (

@@ -1,4 +1,5 @@
-from core_ai_examples.schemas.stategraph.team_scout import Inspection, MemberReport
+from core_ai_examples.schemas.payloads.inspection import Inspection
+from core_ai_examples.schemas.stategraph.team_scout import MemberReport
 from core_ai_examples.utils.pokedex import find_species, normalize_name
 from frankstate.entity.statehandler import StateEnhancer
 

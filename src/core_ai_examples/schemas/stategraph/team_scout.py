@@ -1,16 +1,9 @@
 import operator
 from typing import Annotated, Literal, TypedDict
 
-from pydantic import BaseModel, NonNegativeInt
-
 
 class TeamInput(TypedDict):
     team: list[str]
-
-
-class Inspection(BaseModel, frozen=True):
-    slot: NonNegativeInt
-    species: str
 
 
 class MemberReport(TypedDict):

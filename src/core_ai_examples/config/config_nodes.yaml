@@ -62,6 +62,18 @@ nodes:
     metadata:
       description: Order inspections by slot.
 
+  - id: GYM_SCORE
+    name: score
+    type: enhancer
+    metadata:
+      description: Score a candidate against the gym type.
+
+  - id: GYM_SELECT
+    name: select
+    type: enhancer
+    metadata:
+      description: Rank eligible slots and publish the team.
+
   ##################### OAKLANG NODES ####################
 
   - id: OAK_ROUTER_EVOLUTION

@@ -1,4 +1,8 @@
+from typing import Literal
+
 from core_ai_examples.schemas.stategraph.pokedex import PokedexInput
+
+type Intent = Literal["evolve", "moves", "help"]
 
 
 class TrainerRequest(PokedexInput):

@@ -8,7 +8,7 @@ from core_ai_examples.components.edges.evaluators.dispatch_team import DispatchT
 from core_ai_examples.components.nodes.enhancers.inspect_member import InspectMember
 from core_ai_examples.components.nodes.enhancers.report_team import ReportTeam
 from core_ai_examples.config.settings import get_settings
-from core_ai_examples.schemas.stategraph.team_scout import Inspection
+from core_ai_examples.schemas.payloads.inspection import Inspection
 from core_ai_examples.utils.config_loader import load_node_registry
 from frankstate.entity.edge import ConditionalEdge, SimpleEdge
 from frankstate.entity.graph_layout import GraphLayout

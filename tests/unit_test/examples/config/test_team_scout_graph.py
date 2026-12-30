@@ -5,8 +5,8 @@ from langgraph.graph import StateGraph
 from pydantic import ValidationError
 
 from core_ai_examples.config.graph_layout import team_scout_graph as scout
+from core_ai_examples.schemas.payloads.inspection import Inspection
 from core_ai_examples.schemas.stategraph.team_scout import (
-    Inspection,
     ScoutOutput,
     ScoutState,
     TeamInput,

@@ -27,10 +27,11 @@ TOOLS = [GetEvolutionTool(), RandomMovementsTool(), DominatePokemonTool()]
 PROPERTIES = [GetEvolutionProperty, RandomMovementsProperty, DominatePokemonProperty]
 
 
-@pytest.mark.parametrize(("tool", "prop"), zip(TOOLS, PROPERTIES, strict=True))
+@pytest.mark.parametrize(("tool", "prop"), list(zip(TOOLS, PROPERTIES, strict=True)))
 def test_each_tool_takes_its_name_description_and_schema_from_its_property(
     tool: object, prop: type
 ) -> None:
+    assert prop.args_schema.__module__.startswith("core_ai_examples.schemas.basetools.")
     assert (tool.name, tool.description, tool.args_schema, tool.return_direct) == (  # type: ignore[attr-defined]
         prop.name,
         prop.description,

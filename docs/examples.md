@@ -125,6 +125,7 @@ print((await model.ainvoke("Name one evolution of Eevee.")).content)
 | [`oak_router`](../research/demo_conditional_routing_oak_router.ipynb) | Delegates a trainer’s question to the evolution or moves workflow, or offers help. | `OakRouterLayout` | Reuse compiled Pokédex subgraphs as `NativeNode` actions and select a branch from `START` | Local data only |
 | [`pokemon_profile`](../research/demo_parallel_join_pokemon_profile.ipynb) | Combines a Pokémon’s types and evolution options into one profile. | `PokemonProfileLayout` | Join parallel branches of unequal length with one `SimpleEdge` | Local data only |
 | [`team_scout`](../research/demo_dynamic_send_team_scout.ipynb) | Inspects each team slot and flags unknown species without losing duplicates. | `TeamScoutLayout` | Dispatch with `Send`, collect with a reducer and limit `max_concurrency` | Local data only |
+| [`gym_team_planner`](../research/demo_map_reduce_gym_team_planner.ipynb) | Picks up to three known Pokémon for a Water, Grass or Fire gym. | `GymTeamPlannerLayout` | Collect parallel scores with `Annotated` and rank them once in `SelectTeam` | Local data only |
 | [`simple_oak`](../research/demo_tool_node_simple_oak.ipynb) | Oak uses tools to answer questions about evolutions and moves. | `SimpleOakLayout` | Follow a tool call through `ToolNode` and back to the agent | `model` |
 | [`oak_human_loop`](../research/demo_interrupt_oak_human_loop.ipynb) | Oak asks for approval before running a sensitive tool. | `OakHumanLoopLayout` | Pause with `interrupt` and resume with approval or feedback | `low_model`, a checkpointer at `compile()` |
 | [`local_vectorstore_rag`](../research/demo_multimodal_local_rag.ipynb) | Answers questions using text passages and original images from local PDFs. | `LocalVectorStoreAdaptiveRAGLayout` | Grade retrieved evidence and rewrite the query once if needed | Vision `model`, `embeddings` |
@@ -196,6 +197,13 @@ state and chooses a destination. Keep independent calculations in pure functions
 `NativeNode` preserves the original action when integrating compiled graphs or
 external runnables. All node kinds forward native LangGraph options.
 
+[Team Scout](../research/demo_dynamic_send_team_scout.ipynb) and
+[Gym Team Planner](../research/demo_map_reduce_gym_team_planner.ipynb)
+use independent evaluators. Compare the roster input in `schemas/stategraph/`
+with each worker's `Inspection` or `Matchup` in `schemas/payloads/`.
+The planner injects `InspectMember` into `ScoreMatchup` and shares the same
+catalog lookup. See [handler and schema boundaries](ways-of-working.md#handler-and-schema-boundaries).
+
 Tools are declared by name in the same file: `OAKTOOLS_NODE.metadata.tools` is what the
 agent binds, `HUMAN_REVIEW_NODE.metadata.sensitive_tools` what pauses for review, and
 `SIMPLE_OAKTOOLS_NODE.metadata.tools` the review-free subset `simple_oak` uses. The names
@@ -211,6 +219,7 @@ directly. Re-running the notebook refreshes the same file. Browse
 [Oak router](../artifacts/layouts/oak_router.md),
 [Pokémon profile](../artifacts/layouts/pokemon_profile.md),
 [team scout](../artifacts/layouts/team_scout.md),
+[gym team planner](../artifacts/layouts/gym_team_planner.md),
 [human review](../artifacts/layouts/oak_human_loop.md),
 [local RAG](../artifacts/layouts/local_vectorstore_rag.md) or
 [Azure AI Search](../artifacts/layouts/ai_search_rag.md), or call

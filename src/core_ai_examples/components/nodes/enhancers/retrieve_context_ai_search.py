@@ -1,28 +1,11 @@
 import asyncio
 from typing import Any
 
-from azure.core.exceptions import (
-    HttpResponseError,
-    ServiceRequestError,
-    ServiceResponseError,
-)
-
 from core_ai_examples.components.retrievers.ai_search_multivector_retriever.ai_search_multivector_retriever import (
     AISearchMultiVectorRetriever,
 )
 from core_ai_examples.schemas.stategraph.ragstategraph import RAGState
 from frankstate.entity.statehandler import StateEnhancer
-
-
-def is_transient_search_error(error: Exception) -> bool:
-    """Limit graph retries to transport failures and transient HTTP responses."""
-    return isinstance(
-        error,
-        (ServiceRequestError, ServiceResponseError, TimeoutError, ConnectionError),
-    ) or (
-        isinstance(error, HttpResponseError)
-        and error.status_code in {408, 429, 500, 502, 503, 504}
-    )
 
 
 class RetrieveContextAISearch(StateEnhancer):

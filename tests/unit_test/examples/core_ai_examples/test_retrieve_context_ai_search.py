@@ -8,8 +8,8 @@ from azure.core.exceptions import HttpResponseError
 
 from core_ai_examples.components.nodes.enhancers.retrieve_context_ai_search import (
     RetrieveContextAISearch,
-    is_transient_search_error,
 )
+from core_ai_examples.utils.ai_search_retry import is_transient_search_error
 
 pytestmark = pytest.mark.unit
 

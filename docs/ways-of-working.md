@@ -41,11 +41,9 @@ for dependency boundaries and [examples.md](examples.md) for running the demos.
    and [moves](../src/core_ai_examples/config/graph_layout/pokedex_moves_graph.py)
    layouts share `NormalizeSpeciesName` and `LookupSpecies` and declare separate
    output nodes. Test the common updates and each public result.
-4. **Name modules by action.** Use `snake_case` under `nodes/enhancers/`,
-   `nodes/commands/`, `nodes/native/` or `edges/evaluators/`. Keep private
-   helpers beside the action. Group related actions by domain within those
-   directories when browsing becomes difficult. Use `# NOTE:` sparingly to
-   explain a non-obvious choice or a reuse boundary.
+4. **Name modules by action.** Use `snake_case` and one concrete handler per
+   module. Follow the [handler and schema boundaries](#handler-and-schema-boundaries)
+   below. Use `# NOTE:` sparingly to explain a non-obvious choice or a reuse boundary.
 5. **Validate payloads with Pydantic.** Declare constraints once in the owning
    schema. Pass it to native tool, structured output and interrupt APIs. At
    boundaries without automatic validation, use `model_validate` or `TypeAdapter`.
@@ -65,6 +63,44 @@ for dependency boundaries and [examples.md](examples.md) for running the demos.
    notebook and diagrams from the examples guide.
 
 Review file placement with `tests/unit_test/examples/config/test_layer_imports.py`.
+
+### Handler and schema boundaries
+
+These conventions apply to `src/core_ai_examples/`. They guide how the examples
+use the SDK without restricting what consumers can pass to LangGraph.
+
+| Action | Module under `components/` | Direct base and method | Layout declaration |
+| --- | --- | --- | --- |
+| Return a partial update | `nodes/enhancers/` | `StateEnhancer.enhance` | `SimpleNode` |
+| Select a route or dispatch workers | `edges/evaluators/` | `StateEvaluator.evaluate` | `ConditionalEdge` |
+| Update state and choose a destination together | `nodes/commanders/` | `StateCommander.command` | `CommandNode` |
+
+Implement the method on the concrete class. Keep helpers used only by the
+handler private on that class. Compose handlers through explicit dependencies:
+`ScoreMatchup(inspector=InspectMember())` reuses Team Scout's lookup. Both
+`DispatchTeam` and `DispatchMatchups` directly implement `StateEvaluator` so
+each input annotation describes exactly what LangGraph should supply. A short
+`Send` comprehension can appear in both. Keep independent calculations such
+as `matchup_points` in `utils/` and runnable construction in `components/runnables/`.
+Use `NativeNode` when the original action matters, as with Oak Router's compiled
+children. Keep native options such as `input_schema` on the node declaration.
+
+Choose a schema by the boundary where data is consumed:
+
+| Directory under `schemas/` | Contract |
+| --- | --- |
+| `stategraph/` | Graph input, state channels, output projections and routing keys |
+| `payloads/` | Pydantic inputs to individual `Send` tasks, such as `Inspection` and `Matchup` |
+| `basetools/` | Tool arguments exposed through `args_schema` |
+| `interrupt/` | Pause requests and resume decisions |
+| `structured_output/` | Model response schemas |
+
+For example, `GymRequest` describes the whole roster, `Matchup` carries one
+slot and its gym, and `Score` describes one row of the shared `scores` channel.
+`Matchup` extends the immutable `Inspection` data contract. The direct inheritance
+rule above applies to handlers. Schemas can share fields through inheritance and
+must remain independent of components, layouts and services.
+
 These rules guide the reference application. Use [SDK specifications](#sdk-specifications)
 when a change affects the behavior published to SDK consumers.
 

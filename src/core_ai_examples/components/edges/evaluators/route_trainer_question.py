@@ -1,10 +1,7 @@
 import re
-from typing import Literal
 
-from core_ai_examples.schemas.stategraph.oak_router import TrainerRequest
+from core_ai_examples.schemas.stategraph.oak_router import Intent, TrainerRequest
 from frankstate.entity.statehandler import StateEvaluator
-
-type Intent = Literal["evolve", "moves", "help"]
 
 
 class RouteTrainerQuestion(StateEvaluator):

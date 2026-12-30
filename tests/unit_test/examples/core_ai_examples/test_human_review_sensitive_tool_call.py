@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 from langchain_core.messages import AIMessage
 
-from core_ai_examples.components.nodes.commands import (
+from core_ai_examples.components.nodes.commanders import (
     human_review_sensitive_tool_call as module,
 )
 from core_ai_examples.components.tools.dominate_pokemon.dominate_pokemon_tool import (

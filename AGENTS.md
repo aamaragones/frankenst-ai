@@ -81,6 +81,18 @@ make release-prepare VERSION=x # what semantic-release calls; never by hand
   routing. Keep independent calculations pure. Use `NativeNode` for compiled
   subgraphs or integrations that need the original action.
 
+- In `core_ai_examples/components/`, put exactly one concrete handler in each
+  action-named module. Inherit directly from `StateEvaluator` in `edges/evaluators/`,
+  `StateEnhancer` in `nodes/enhancers/` or `StateCommander` in `nodes/commanders/`.
+  Implement `evaluate`, `enhance` or `command` there. Compose reusable handlers
+  through injection. Avoid intermediate handler bases, module-level helper
+  functions and inline models. Keep handler-only helpers private.
+- Put graph input, output and state in `schemas/stategraph/`, individual `Send`
+  inputs in `schemas/payloads/`, tool arguments in `schemas/basetools/`, and
+  interrupt and structured output contracts in their respective schema packages.
+  Keep schemas independent of components. See `docs/ways-of-working.md` and
+  `tests/unit_test/examples/config/test_layer_imports.py` for the enforced rules.
+
 - Register every example node in `config_nodes.yaml` with `id`, `name`, `type`
   and `metadata`. For `type: native`, set `metadata.action_kind` to `callable`,
   `runnable` or `subgraph`; identify compiled children by `metadata.layout`.

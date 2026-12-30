@@ -11,7 +11,7 @@ from langgraph.types import Command
 from pydantic import ValidationError
 
 from core_ai_examples.components.edges.evaluators.route_human_node import RouteHumanNode
-from core_ai_examples.components.nodes.commands.human_review_sensitive_tool_call import (
+from core_ai_examples.components.nodes.commanders.human_review_sensitive_tool_call import (
     HumanReviewSensitiveToolCall,
 )
 from core_ai_examples.config.graph_layout import (

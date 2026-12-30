@@ -71,6 +71,63 @@ def test_components_and_schemas_do_not_import_services_or_layouts(layer: str) ->
 def test_components_live_in_their_role_subpackages() -> None:
     components = EXAMPLES / "components"
     assert {path.name for path in components.glob("*.py")} == {"__init__.py"}
+    for folder, roles in (
+        ("edges", {"evaluators"}),
+        ("nodes", {"enhancers", "commanders"}),
+    ):
+        root = components / folder
+        for path in root.rglob("*.py"):
+            if path.name != "__init__.py":
+                assert path.relative_to(root).parts[0] in roles, path
+
+
+@pytest.mark.parametrize(
+    ("role", "base", "method"),
+    [
+        ("edges/evaluators", "StateEvaluator", "evaluate"),
+        ("nodes/enhancers", "StateEnhancer", "enhance"),
+        ("nodes/commanders", "StateCommander", "command"),
+    ],
+)
+def test_handler_modules_have_one_direct_implementation(
+    role: str, base: str, method: str
+) -> None:
+    directory = EXAMPLES / "components" / role
+    paths = [path for path in directory.rglob("*.py") if path.name != "__init__.py"]
+    assert paths, directory
+    for path in paths:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
+        assert len(classes) == 1, path
+        handler = classes[0]
+        assert f"frankstate.entity.statehandler.{base}" in _imports(path), path
+        assert [ast.unparse(parent) for parent in handler.bases] == [base], path
+        assert any(
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == method
+            for node in handler.body
+        ), path
+        assert not any(
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.TypeAlias))
+            for node in tree.body
+        ), path
+
+
+def test_components_consume_schema_models_without_defining_them() -> None:
+    for path in (EXAMPLES / "components").rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef):
+                for base in node.bases:
+                    assert ast.unparse(base).split(".")[-1] not in {
+                        "BaseModel",
+                        "TypedDict",
+                    }, path
+
+
+def test_schemas_never_import_components() -> None:
+    for path in (EXAMPLES / "schemas").rglob("*.py"):
+        assert "components" not in _layers(path), path
 
 
 def test_each_graph_module_declares_one_independent_layout() -> None:
