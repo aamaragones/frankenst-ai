@@ -1,2 +1,3 @@
-If the document contains keyword(s) or semantic meaning related to the user question, grade it as relevant.
-Give a binary score 'yes' or 'no' score to indicate whether the document is relevant to the question.
+Grade the supplied text or image for relevance to the question.
+An image alone is sufficient if it shows the subject and scene.
+Return a binary_score of 'yes' for relevant evidence or 'no' otherwise.

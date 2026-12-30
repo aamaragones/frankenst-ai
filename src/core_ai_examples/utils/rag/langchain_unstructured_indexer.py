@@ -67,7 +67,10 @@ class LangChainMultiVectorDocumentIndexer(UnstructuredPDFIndexerBase):
                 summary_docs = [
                     Document(
                         page_content=summaries_list[i],
-                        metadata={self.id_key: chunk_ids[i]},
+                        metadata={
+                            self.id_key: chunk_ids[i],
+                            "content_type": content_type,
+                        },
                     )
                     for i in range(len(summaries_list))
                 ]

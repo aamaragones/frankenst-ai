@@ -2,6 +2,7 @@ from typing import cast
 
 import pytest
 from langchain_core.language_models.chat_models import BaseChatModel
+from pydantic import ValidationError
 
 from core_ai_examples.components.runnables.structured_grade_document.structured_grade_document import (
     StructuredGradeDocument,
@@ -29,8 +30,15 @@ def _build(
 
 
 def test_build_prompt_requires_question_and_context() -> None:
-    with pytest.raises(ValueError, match="Missing required keys"):
-        _build(FakeStructuredModel())._build_prompt(question="q")
+    model = FakeStructuredModel()
+    with pytest.raises(ValidationError, match="context"):
+        _build(model).invoke({"question": "q"})
+    assert not model.captured_prompts
+
+
+def test_grade_requires_a_binary_decision() -> None:
+    with pytest.raises(ValidationError, match="binary_score"):
+        GradeDocuments.model_validate({"binary_score": "maybe"})
 
 
 def test_chat_completions_route_uses_with_structured_output() -> None:

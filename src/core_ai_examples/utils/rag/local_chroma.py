@@ -2,13 +2,14 @@
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from langchain_chroma.vectorstores import Chroma
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseLanguageModel
 from langchain_core.stores import BaseStore
+from pydantic import InstanceOf, validate_call
 
 from core_ai_examples.utils.common import (
     get_default_artifacts_directory,
@@ -139,15 +140,17 @@ def _get_pdf_paths(rag_docs_directory: str | Path | None) -> list[Path]:
     return pdf_paths
 
 
+@validate_call
 def bootstrap_local_vectorstore(
-    llm: BaseLanguageModel[Any],
-    llm_multimodal: BaseLanguageModel[Any],
-    embeddings: Embeddings,
+    llm: InstanceOf[BaseLanguageModel[Any]],
+    llm_multimodal: InstanceOf[BaseLanguageModel[Any]],
+    embeddings: InstanceOf[Embeddings],
     collection_name: str = LOCAL_CHROMA_COLLECTION_NAME,
     persist_directory: str | Path | None = None,
     docstore_directory: str | Path | None = None,
     rag_docs_directory: str | Path | None = None,
     min_image_size: tuple[int, int] = LOCAL_MIN_IMAGE_SIZE,
+    extraction_strategy: Literal["hi_res", "embedded"] = "hi_res",
 ) -> Chroma:
     """Bootstrap the local persistent Chroma collection and docstore from the local PDF corpus.
 
@@ -170,22 +173,28 @@ def bootstrap_local_vectorstore(
             id_key=LOCAL_DOC_ID_KEY,
         )
         indexer.load_pdf(str(pdf_path))
-        indexer.split_pdf(min_image_size=min_image_size)
-        indexer.summarize_elements()
+        if extraction_strategy == "embedded":
+            indexer.extract_pdf_text_and_embedded_images(min_image_size)
+            indexer.prepare_passages_and_image_captions()
+        else:
+            indexer.split_pdf(min_image_size=min_image_size)
+            indexer.summarize_elements()
         indexer.embed_store_documents()
 
     return vectorstore
 
 
+@validate_call
 def get_or_create_local_vectorstore(
-    llm: BaseLanguageModel[Any],
-    llm_multimodal: BaseLanguageModel[Any],
-    embeddings: Embeddings,
+    llm: InstanceOf[BaseLanguageModel[Any]],
+    llm_multimodal: InstanceOf[BaseLanguageModel[Any]],
+    embeddings: InstanceOf[Embeddings],
     collection_name: str = LOCAL_CHROMA_COLLECTION_NAME,
     persist_directory: str | Path | None = None,
     docstore_directory: str | Path | None = None,
     rag_docs_directory: str | Path | None = None,
     min_image_size: tuple[int, int] = LOCAL_MIN_IMAGE_SIZE,
+    extraction_strategy: Literal["hi_res", "embedded"] = "hi_res",
 ) -> Chroma:
     """Return the local persistent Chroma collection, bootstrapping it when no persistence exists yet."""
     vectorstore = create_local_vectorstore(
@@ -210,6 +219,7 @@ def get_or_create_local_vectorstore(
             docstore_directory=docstore_directory,
             rag_docs_directory=rag_docs_directory,
             min_image_size=min_image_size,
+            extraction_strategy=extraction_strategy,
         )
 
     raise RuntimeError(

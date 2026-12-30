@@ -97,7 +97,7 @@ launch:
   low_model: ollama    # databricks, in an env synced with --group databricks
 ```
 
-`ollama` ships `gemma4:e4b-it-qat` and `embeddinggemma`; `azure_ai` reads
+`ollama` ships `qwen3.5:9b-q4_K_M` and `embeddinggemma`; `azure_ai` reads
 `AZURE_FOUNDRY_PROJECT_ENDPOINT`, `AZURE_INFERENCE_MODEL_NAME`, `AZURE_EMBEDDINGS_ENDPOINT`
 and `AZURE_EMBEDDINGS_MODEL_NAME` as secrets.
 

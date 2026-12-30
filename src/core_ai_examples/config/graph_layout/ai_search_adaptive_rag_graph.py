@@ -5,6 +5,7 @@ from typing import Any
 from azure.core.credentials import AzureKeyCredential
 from azure.search.documents import SearchClient
 from langgraph.graph import END, START
+from langgraph.types import RetryPolicy
 
 from core_ai_examples.components.edges.evaluators.grade_rewrite_generate import (
     GradeRewriteGenerate,
@@ -14,9 +15,13 @@ from core_ai_examples.components.nodes.enhancers.generate_answer_ainvoke import 
 )
 from core_ai_examples.components.nodes.enhancers.retrieve_context_ai_search import (
     RetrieveContextAISearch,
+    is_transient_search_error,
 )
 from core_ai_examples.components.nodes.enhancers.rewrite_question_ainvoke import (
     RewriteQuestionAsyncInvoke,
+)
+from core_ai_examples.components.nodes.native.report_missing_evidence import (
+    report_missing_evidence,
 )
 from core_ai_examples.components.retrievers.ai_search_multivector_retriever.ai_search_multivector_retriever import (
     AISearchMultiVectorRetriever,
@@ -36,11 +41,9 @@ from core_ai_examples.services.llm.llm_services import LLMServices
 from core_ai_examples.utils.config_loader import load_node_registry
 from frankstate.entity.edge import ConditionalEdge, SimpleEdge
 from frankstate.entity.graph_layout import GraphLayout
-from frankstate.entity.node import SimpleNode
+from frankstate.entity.node import NativeNode, SimpleNode
 
 
-# NOTE: This is an example implementation for illustration purposes
-# NOTE: Here you can add other subgraphs as nodes
 class AISearchAdaptiveRAGLayout(GraphLayout):
     """Adaptive RAG layout backed by Azure AI Search.
 
@@ -49,8 +52,9 @@ class AISearchAdaptiveRAGLayout(GraphLayout):
           `context`, `generation` and `iterations`.
 
     Flow:
-        START -> Retriever -> (Generation | Rewrite)
+        START -> Retriever -> (Generation | Rewrite | NoEvidence)
         Rewrite -> Retriever
+        NoEvidence -> END
         Generation -> END
 
     Use this layout when retrieval is delegated to Azure AI Search instead of a
@@ -80,6 +84,10 @@ class AISearchAdaptiveRAGLayout(GraphLayout):
             service_endpoint,
             self.INDEX_NAME,
             AzureKeyCredential(api_key),
+            # NOTE: LangGraph owns the retry budget for this search client.
+            retry_total=0,
+            connection_timeout=5,
+            read_timeout=15,
         )
         raw_retriever = AISearchMultiVectorRetriever(
             embeddings=embeddings,
@@ -98,7 +106,9 @@ class AISearchAdaptiveRAGLayout(GraphLayout):
         }
 
     def layout(self) -> None:
-        ## NODES
+        self.NO_EVIDENCE_NODE = NativeNode(
+            self.CONFIG_NODES["NO_EVIDENCE_NODE"]["name"], report_missing_evidence
+        )
         self.GENERATION_NODE = SimpleNode(
             enhancer=GenerateAnswerAsyncInvoke(self.GENERATION_CHAIN),
             name=self.CONFIG_NODES["GENERATION_NODE"]["name"],
@@ -106,6 +116,12 @@ class AISearchAdaptiveRAGLayout(GraphLayout):
         )
         self.RETRIEVER_NODE = SimpleNode(
             enhancer=RetrieveContextAISearch(retriever=self.RAW_RETRIEVER),
+            retry_policy=RetryPolicy(
+                max_attempts=2,
+                initial_interval=0.1,
+                jitter=False,
+                retry_on=is_transient_search_error,
+            ),
             name=self.CONFIG_NODES["RETRIEVER_NODE"]["name"],
             metadata=self.CONFIG_NODES["RETRIEVER_NODE"]["metadata"],
         )
@@ -115,11 +131,11 @@ class AISearchAdaptiveRAGLayout(GraphLayout):
             metadata=self.CONFIG_NODES["REWRITE_NODE"]["metadata"],
         )
 
-        ## EDGES
         self._EDGE_1 = SimpleEdge(start_key=START, end_key=self.RETRIEVER_NODE.name)
         self._EDGE_2 = ConditionalEdge(
             evaluator=GradeRewriteGenerate(self.GRADE_STRUCTURED_CHAIN),
             path_map={
+                "no_evidence": self.NO_EVIDENCE_NODE.name,
                 "generate": self.GENERATION_NODE.name,
                 "rewrite": self.REWRITE_NODE.name,
             },
@@ -130,3 +146,4 @@ class AISearchAdaptiveRAGLayout(GraphLayout):
             start_key=self.REWRITE_NODE.name,
             end_key=self.RETRIEVER_NODE.name,
         )
+        self._EDGE_5 = SimpleEdge(start_key=self.NO_EVIDENCE_NODE.name, end_key=END)

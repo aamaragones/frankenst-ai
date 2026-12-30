@@ -13,29 +13,26 @@ class GradeRewriteGenerate(StateEvaluator):
         - `iterations`
 
     Returns:
-        - `"generate"` when the retrieved context is relevant or the graph has
-            already retried enough times
+        - `"generate"` when the retrieved context is relevant
+        - `"no_evidence"` after one unsuccessful rewrite
         - `"rewrite"` when the question should be refined before another
             retrieval attempt
     """
 
-    async def evaluate(self, state: RAGState) -> Literal["generate", "rewrite"]:
+    async def evaluate(
+        self, state: RAGState
+    ) -> Literal["generate", "rewrite", "no_evidence"]:
         runnable = self.runnable
         if runnable is None:
             raise TypeError(
                 "GradeRewriteGenerate requires a runnable_builder at initialization time"
             )
 
-        response = await runnable.ainvoke(
-            {
-                "context": state["context"],
-                "question": state["question"],
-            }
-        )
-
-        score = response.binary_score
-
-        if score == "yes" or state.get("iterations", 0) >= 1:
-            return "generate"
-        else:
-            return "rewrite"
+        context = state["context"]
+        if context.get("texts") or context.get("images"):
+            response = await runnable.ainvoke(
+                {"context": context, "question": state["question"]}
+            )
+            if response.binary_score == "yes":
+                return "generate"
+        return "no_evidence" if state.get("iterations", 0) >= 1 else "rewrite"

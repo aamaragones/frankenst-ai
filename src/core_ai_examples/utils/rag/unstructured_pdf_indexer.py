@@ -44,7 +44,10 @@ _IMAGE_PROMPT = [
     (
         "user",
         [
-            {"type": "text", "text": "Describe the image in detail."},
+            {
+                "type": "text",
+                "text": "Write a short search caption. Identify the subjects, setting, actions and visible details in at most 60 words.",
+            },
             {
                 "type": "image_url",
                 "image_url": {"url": "data:image/jpeg;base64,{image}"},
@@ -84,6 +87,50 @@ class UnstructuredPDFIndexerBase:
 
     def _format_table(self, chunk: Any) -> str:
         return str(chunk.metadata.text_as_html)
+
+    def extract_pdf_text_and_embedded_images(
+        self, min_image_size: tuple[int, int]
+    ) -> None:
+        """Partition digital text and preserve embedded frames without OCR or layout downloads."""
+        from pypdf import PdfReader
+        from unstructured.partition.pdf import partition_pdf
+
+        if self.file_path is None:
+            raise RuntimeError("Call load_pdf before splitting the document.")
+        chunks = partition_pdf(
+            filename=self.file_path,
+            strategy="fast",
+            chunking_strategy="basic",
+            max_characters=900,
+            languages=["eng"],
+        )
+        images: list[str] = []
+        for page in PdfReader(self.file_path).pages:
+            for frame in page.images:
+                image = frame.image
+                if (
+                    image is None
+                    or image.width < min_image_size[0]
+                    or image.height < min_image_size[1]
+                ):
+                    continue
+                buffer = io.BytesIO()
+                image.convert("RGB").save(buffer, "JPEG", quality=95)
+                images.append(base64.b64encode(buffer.getvalue()).decode("ascii"))
+        self.elements = {"texts": chunks, "tables": [], "images": images}
+
+    def prepare_passages_and_image_captions(self) -> None:
+        """Embed short passages verbatim and caption frames sequentially on local hardware."""
+        captions = self._retry_batch(
+            self._image_summary_chain(),
+            [{"image": frame} for frame in self.elements["images"]],
+            config={"max_concurrency": 1},
+        )
+        self.summaries = {
+            "texts": [chunk.text for chunk in self.elements["texts"]],
+            "tables": [],
+            "images": captions,
+        }
 
     def split_pdf(
         self, min_image_size: tuple[int, int] | None = None

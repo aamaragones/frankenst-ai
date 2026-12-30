@@ -58,6 +58,10 @@ nodes:
 
   ##################### RAG NODES ########################
 
+  - id: NO_EVIDENCE_NODE
+    name: NoEvidence
+    type: native
+
   - id: GENERATION_NODE
     name: GenerationNode
     type: enhancer

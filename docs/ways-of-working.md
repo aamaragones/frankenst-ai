@@ -46,12 +46,19 @@ for dependency boundaries and [examples.md](examples.md) for running the demos.
    helpers beside the action. Group related actions by domain within those
    directories when browsing becomes difficult. Use `# NOTE:` sparingly to
    explain a non-obvious choice or a reuse boundary.
-5. **Keep the core lesson reproducible.** Prefer `ainvoke` and `astream` for
+5. **Validate payloads with Pydantic.** Declare constraints once in the owning
+   schema. Pass it to native tool, structured output and interrupt APIs. At
+   boundaries without automatic validation, use `model_validate` or `TypeAdapter`.
+   Keep ad hoc payload checks out of layouts, handlers and notebooks. Assert
+   observable results and verify that rejected requests cause no side effects.
+6. **Keep the core lesson reproducible.** Prefer `ainvoke` and `astream` for
    graph execution and await I/O. Keep pure transformations synchronous.
    Run tests offline with deterministic inputs and doubles. Isolate live
    Ollama, Azure, Databricks and MCP integrations in their documented profiles.
-6. **Publish an executable walkthrough.** Use
-   `research/demo_<feature>_<layout_id>.ipynb` per primary layout. A comparison
+7. **Publish an executable walkthrough.** Use
+   `research/demo_<feature>_<layout_id>.ipynb` per primary layout. Shorten
+   repetitive names when the scope is clear: `demo_multimodal_local_rag.ipynb`
+   covers `local_vectorstore_rag` and keeps Azure in its own kernel. A comparison
    variant can share its lesson. Run from a fresh kernel and assert both a
    successful result and a boundary case. Call `save_layout_diagram` for each
    compiled graph to refresh `artifacts/layouts/<layout_id>.md`. Link the

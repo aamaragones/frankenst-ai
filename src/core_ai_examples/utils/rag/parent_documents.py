@@ -4,6 +4,7 @@ import json
 import re
 from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import Any
 
 from langchain_core.callbacks import (
     AsyncCallbackManagerForRetrieverRun,
@@ -64,6 +65,7 @@ class MultiVectorRetriever(BaseRetriever):
     vectorstore: VectorStore
     docstore: BaseStore[str, Document]
     id_key: str = "doc_id"
+    search_kwargs: dict[str, Any] = {}
 
     def _keys(self, hits: list[Document]) -> list[str]:
         return list(
@@ -77,12 +79,12 @@ class MultiVectorRetriever(BaseRetriever):
     def _get_relevant_documents(
         self, query: str, *, run_manager: CallbackManagerForRetrieverRun
     ) -> list[Document]:
-        hits = self.vectorstore.similarity_search(query)
+        hits = self.vectorstore.similarity_search(query, **self.search_kwargs)
         return [doc for doc in self.docstore.mget(self._keys(hits)) if doc is not None]
 
     async def _aget_relevant_documents(
         self, query: str, *, run_manager: AsyncCallbackManagerForRetrieverRun
     ) -> list[Document]:
-        hits = await self.vectorstore.asimilarity_search(query)
+        hits = await self.vectorstore.asimilarity_search(query, **self.search_kwargs)
         parents = await self.docstore.amget(self._keys(hits))
         return [doc for doc in parents if doc is not None]

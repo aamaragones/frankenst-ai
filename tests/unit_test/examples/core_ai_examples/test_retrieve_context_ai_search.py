@@ -4,11 +4,21 @@ import pytest
 from langchain_core.messages import HumanMessage
 
 pytest.importorskip("azure.search.documents", reason="needs the azure group")
+from azure.core.exceptions import HttpResponseError
+
 from core_ai_examples.components.nodes.enhancers.retrieve_context_ai_search import (
     RetrieveContextAISearch,
+    is_transient_search_error,
 )
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 408, 429, 500, 503])
+def test_search_retry_statuses(status: int) -> None:
+    error = HttpResponseError(message="search failed")
+    error.status_code = status
+    assert is_transient_search_error(error) == (status in {408, 429, 500, 503})
 
 
 class FakeRetriever:

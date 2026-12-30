@@ -5,11 +5,13 @@
 
 ollama:
   model:
-    model: gemma4:e4b-it-qat # qwen3.5:9b-q4_K_M
+    model: qwen3.5:9b-q4_K_M
     temperature: 0
+    reasoning: false
   low_model:
-    model: gemma4:e4b-it-qat
+    model: qwen3.5:9b-q4_K_M
     temperature: 0
+    reasoning: false
   embeddings:
     model: embeddinggemma
 

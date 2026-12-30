@@ -33,8 +33,6 @@ from frankstate.entity.graph_layout import GraphLayout
 from frankstate.entity.node import CommandNode, SimpleNode, ToolGraphNode
 
 
-# NOTE: This is an example implementation for illustration purposes
-# NOTE: Here you can add other subgraphs as nodes
 class OakHumanLoopLayout(GraphLayout):
     """Tool-calling agent layout with an explicit human review step.
 
@@ -85,7 +83,6 @@ class OakHumanLoopLayout(GraphLayout):
         }
 
     def layout(self) -> None:
-        ## NODES
         self.OAKLANG_NODE = SimpleNode(
             enhancer=SimpleMessagesAsyncInvoke(self.OAKLANG_AGENT),
             name=self.CONFIG_NODES["OAKLANG_NODE"]["name"],
@@ -108,7 +105,6 @@ class OakHumanLoopLayout(GraphLayout):
             metadata=self.CONFIG_NODES["HUMAN_REVIEW_NODE"]["metadata"],
         )
 
-        ## EDGES
         self._EDGE_1 = SimpleEdge(start_key=START, end_key=self.OAKLANG_NODE.name)
         self._EDGE_2 = SimpleEdge(
             start_key=self.OAKTOOLS_NODE.name, end_key=self.OAKLANG_NODE.name

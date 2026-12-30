@@ -43,11 +43,11 @@ require incompatible MCP versions. All profiles share the local examples.
 The shipped `launch` keys point at Ollama, so local examples need no cloud account:
 
 ```bash
-ollama pull gemma4:e4b-it-qat && ollama pull embeddinggemma
+ollama pull qwen3.5:9b-q4_K_M && ollama pull embeddinggemma
 ```
 
 The model names come from the yaml, not from this page: when they diverge the yaml is
-right. Document processing for the RAG layouts also needs `poppler-utils` and
+right. Only the optional PDF ingestion path needs `poppler-utils` and
 `tesseract-ocr` from the system package manager.
 
 ## First lesson: state projection with a local Pokédex
@@ -122,10 +122,60 @@ print((await model.ainvoke("Name one evolution of Eevee.")).content)
 | --- | --- | --- | --- |
 | [`pokedex_lookup`](../research/demo_state_enhancers_pokedex_lookup.ipynb) | `PokedexLookupLayout` | `input_schema` / `output_schema`: inspect internal updates and verify the projected result | Local data only |
 | [`pokedex_moves`](../research/demo_state_enhancers_pokedex_lookup.ipynb) | `PokedexMovesLayout` | Reuse the lookup handlers and return moves | Local data only |
-| `simple_oak` | `SimpleOakLayout` | agent + tool loop | `model` |
-| `oak_human_loop` | `OakHumanLoopLayout` | agent + human review before a sensitive tool | `low_model`, a checkpointer at `compile()` |
-| `local_vectorstore_rag` | `LocalVectorStoreAdaptiveRAGLayout` | adaptive RAG over a local Chroma store | `model`, `embeddings` |
-| `ai_search_rag` | `AISearchAdaptiveRAGLayout` | adaptive RAG over Azure AI Search | Azure profile, `model`, `embeddings`, `AZURE_SEARCH_*` |
+| [`simple_oak`](../research/demo_tool_node_simple_oak.ipynb) | `SimpleOakLayout` | Does `ToolNode` answer one call before Oak finishes? | `model` |
+| [`oak_human_loop`](../research/demo_interrupt_oak_human_loop.ipynb) | `OakHumanLoopLayout` | Compare zero executions after feedback with one after approval | `low_model`, a checkpointer at `compile()` |
+| [`local_vectorstore_rag`](../research/demo_multimodal_local_rag.ipynb) | `LocalVectorStoreAdaptiveRAGLayout` | Retrieve PDF passages and original frames, rewrite once on a miss | Vision `model`, `embeddings` |
+| [`ai_search_rag`](../research/demo_retry_policy_ai_search_rag.ipynb) | `AISearchAdaptiveRAGLayout` | Retry a transient search failure once with `RetryPolicy` | Azure profile, `model`, `embeddings`, `AZURE_SEARCH_*` |
+
+The last column describes live execution. Run the notebooks in order with
+scripted models first. Lessons 01–04 use `make install-dev`; lesson 05
+uses `make install-azure` for the SDK and replaces the search client with a
+double. Lesson 04 runs the local Ollama experiment by default. Skip cells
+tagged `live` for offline execution. Lesson 02 has an optional `run_ollama` cell.
+
+Oak reads the local Pokédex by default. `random_movements` returns the recorded
+moves in catalog order. Missing species return an empty list. To query PokéAPI
+explicitly, instantiate `GetEvolutionTool(live=True)` or
+`RandomMovementsTool(live=True)` and use `await tool.ainvoke(...)`.
+
+### Retrieval and retry limits
+
+The offline exercise in lesson 04 indexes two field notes in a temporary
+Chroma collection and deletes it in `finally`. Its embedding tracks species presence.
+An empty or irrelevant result triggers one rewrite. A second miss ends at
+`NoEvidence` and skips generation.
+
+### EP003: multimodal retrieval on local Ollama
+
+Open [lesson 04](../research/demo_multimodal_local_rag.ipynb)
+and run all cells with the local kernel and Ollama running.
+This section uses `artifacts/rag_docs/EP003 - Ash Catches a Pokémon.pdf`,
+Qwen for vision and generation, and embeddinggemma for vector search.
+Unstructured's `fast` strategy partitions digital text. `pypdf` extracts
+embedded frames directly. This path needs neither OCR nor layout model downloads.
+
+`get_or_create_local_vectorstore(extraction_strategy="embedded", ...)` builds
+the corpus on first use. Chroma persists passages and image captions in
+`artifacts/.chromadb/` and the parent store keeps originals in `artifacts/.docstore/`.
+Each hit points to a parent document. The first question searches the text
+for the flying Pokémon Ash catches (Pidgeotto). The second searches image
+captions and sends only the retrieved frame to the grader and answer model.
+Inspect the displayed reflection in Caterpie's eye: the Moon is an inference.
+The notebook checks that the visual answer received no text or caption.
+Both calls use the same compiled graph. `configurable.search_kwargs` carries
+the Chroma filter and result limit for that invocation.
+
+Subsequent runs reuse both stores. `hi_res` remains the default strategy for
+OCR and tables. Changing strategy, PDFs or embedding model does not invalidate
+an existing index. For a fresh build, stop the kernel and move both directories
+aside together. This also applies to older indexes without `content_type` on
+their vectors, which cannot support the lesson's modality filters.
+
+Lesson 05 tests a timeout, invalid input and a persistent outage. Each search
+gets at most two attempts, including the first. The Azure client's own retries
+are disabled. A live run requires the Azure profile, `AZURE_SEARCH_SERVICE_ENDPOINT`,
+`AZURE_SEARCH_API_KEY`, an existing `demo-rag-multimodal-index` and embeddings
+compatible with the index. Use lesson 04 for local retrieval.
 
 The model-backed layouts follow the two-phase contract: `build_runtime()` asks
 `LLMServices.launch().require(...)` for its clients and builds the runnable builders;
@@ -160,11 +210,13 @@ from core_ai_examples.schemas.stategraph.stategraph import SharedState
 
 builder = WorkflowBuilder(layout=SimpleOakLayout, workflow=StateGraph(SharedState))
 graph = builder.compile()
-graph.invoke({"messages": [("user", "Which Pokémon evolves from Charmander?")]})
+await graph.ainvoke({"messages": [("user", "Which Pokémon evolves from Charmander?")]},
+                    {"recursion_limit": 6})
 ```
 
 `graph` is a native LangGraph `CompiledStateGraph`. The notebooks under `research/` walk
-through each layout interactively; they are exploratory and not part of the suite.
+through each layout interactively. The integration suite executes the offline
+Oak and RAG cells and checks their diagrams against the committed Markdown.
 
 ## Human in the loop
 
@@ -184,11 +236,10 @@ builder = WorkflowBuilder(
 )
 graph = builder.compile(checkpointer=InMemorySaver())
 config = {"configurable": {"thread_id": "002"}}
-paused = graph.invoke({"messages": [("user", "dominate all the pokemon of Ireland")]}, config)
-paused["__interrupt__"][0].value["question"]          # the HumanReviewRequest
-paused["__interrupt__"][0].response_schema            # == HumanReviewDecision.model_json_schema()
-graph.invoke(Command(resume={"action": "feedback", "data": "I meant Iceland"}), config)
-graph.invoke(Command(resume={"action": "maybe"}), config)   # pydantic.ValidationError
+paused = await graph.ainvoke({"messages": [("user", "Call dominate_pokemon for Kanto")]}, config)
+if pauses := paused.get("__interrupt__"):
+    print(pauses[0].value["question"], pauses[0].response_schema)
+    await graph.ainvoke(Command(resume={"action": "feedback", "data": "Cancel"}), config)
 ```
 
 `continue` releases the pending tool calls; `feedback` answers them with the reviewer's
@@ -226,7 +277,9 @@ carries a system prompt.
 - **MCP server** (`mcp` env): `make mcp-server` runs `core_ai_examples.services.mcp.server_oaklang_agent`
   on port 8000; the root `Dockerfile` runs the same process. A human-review pause ends
   the tool call with the review question, since nothing resumes it over MCP. The client
-  side is `langchain.mcp.MCPAdapter`, in the [MCP tools demo](../research/demo_mcp_tools_oak_human_loop.ipynb).
+  walkthrough now lives in [Simple Oak](../research/demo_tool_node_simple_oak.ipynb).
+  Its optional cell uses `langchain.mcp.MCPAdapter` with an in-process server
+  to compare the same evolution call through the graph's `ToolNode`.
 - **Azure Functions** (`src/core_ai_examples/services/functions/`): an EventGrid indexer
   and two MCP tools. The container copies `function_app.py` and `host.json` to
   `/home/site/wwwroot`. Blueprints use the same package imports in the checkout

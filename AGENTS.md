@@ -34,7 +34,6 @@ make type test-mcp             # in the mcp env: what the mcp job runs
 make lint | format | format-check | type | test | test-frankstate | cov | cov-frankstate
 make comment-ratio | yaml-check | audit | pre-commit | build
 make release-prepare VERSION=x # what semantic-release calls; never by hand
-python main.py --layout simple_oak
 ```
 
 `ci.yaml` and `release.yaml` call these same targets, so they cannot drift.
@@ -74,6 +73,30 @@ python main.py --layout simple_oak
 | A required check name | Update the existing `main` ruleset in GitHub Settings and `docs/release.md` |
 | `[tool.semantic_release]` release rules | the type table in `docs/ways-of-working.md` and `docs/release.md` |
 | A new docs concept | OKF v0.3 frontmatter (`type` + `generated: {by, at}`), `docs/index.md` and the table in `README.md` |
+
+## Example and notebook design
+
+- Give each layout one observable LangGraph lesson. Define one direct `GraphLayout`
+  subclass named `<Name>Layout` per `*_graph.py`, with `build_runtime()` and `layout()`.
+  Keep topology explicit. Reuse state handlers, runnable builders and compiled subgraphs
+  across independent layouts. Keep components in role-specific directories with
+  action-based names. Use Pydantic for runtime contracts. Leave `main.py` empty.
+- Name lessons `research/demo_<feature>_<layout_id>.ipynb` (shorten when clear).
+  A comparison can share a notebook. Save each graph as Mermaid in
+  `artifacts/layouts/<layout_id>.md` and link to it from the lesson.
+- Use `research/demo_multimodal_local_rag.ipynb` as a design reference. Start with
+  a concrete question and prerequisites. Preserve useful explanatory images as
+  Markdown attachments when modernizing a lesson. Show the data flow before the graph.
+- Use short, ordered sections. Inspect inputs and intermediate results, exercise
+  reusable components individually, then compile with `WorkflowBuilder(layout=...)`
+  and run the complete graph asynchronously. Show evidence, state updates and
+  bounded failure paths with executable assertions. Explain concepts in Markdown
+  and use focused English `# NOTE:` comments for non-obvious implementation choices.
+- Support Run All from a fresh kernel with documented prerequisites. Use existing
+  utilities to create missing local indexes and reopen persistent stores. For
+  multimodal RAG, show the indexed representation and the original evidence.
+  Tag external calls and dependent cells `live`; keep deterministic exercises
+  independent and isolate cloud-specific lessons from the local workflow.
 
 ## Conventions
 

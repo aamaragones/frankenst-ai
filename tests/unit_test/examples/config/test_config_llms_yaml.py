@@ -50,6 +50,9 @@ def test_shipped_config_llms_builds_as_shipped(monkeypatch: pytest.MonkeyPatch) 
     runtime = LLMServices.build_runtime(config)
 
     assert set(runtime.kinds) == set(config["launch"])
+    for model in runtime.require("model", "low_model"):
+        assert model["model"] == "qwen3.5:9b-q4_K_M"
+        assert model["temperature"] == 0
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)

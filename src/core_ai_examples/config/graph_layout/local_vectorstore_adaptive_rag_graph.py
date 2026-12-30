@@ -16,6 +16,9 @@ from core_ai_examples.components.nodes.enhancers.retrieve_context_ainvoke import
 from core_ai_examples.components.nodes.enhancers.rewrite_question_ainvoke import (
     RewriteQuestionAsyncInvoke,
 )
+from core_ai_examples.components.nodes.native.report_missing_evidence import (
+    report_missing_evidence,
+)
 from core_ai_examples.components.retrievers.langchain_chroma_multivector_retriever.langchain_chroma_multivector_retriever import (
     LangchainChromaMultiVectorRetriever,
 )
@@ -37,11 +40,9 @@ from core_ai_examples.services.llm.llm_services import LLMServices
 from core_ai_examples.utils.config_loader import load_node_registry
 from frankstate.entity.edge import ConditionalEdge, SimpleEdge
 from frankstate.entity.graph_layout import GraphLayout
-from frankstate.entity.node import SimpleNode
+from frankstate.entity.node import NativeNode, SimpleNode
 
 
-# NOTE: This is an example implementation for illustration purposes
-# NOTE: Here you can add other subgraphs as nodes
 class LocalVectorStoreAdaptiveRAGLayout(GraphLayout):
     """Adaptive RAG layout backed by a local vector store retriever.
 
@@ -50,8 +51,9 @@ class LocalVectorStoreAdaptiveRAGLayout(GraphLayout):
           `context`, `generation` and `iterations`.
 
     Flow:
-        START -> Retriever -> (Generation | Rewrite)
+        START -> Retriever -> (Generation | Rewrite | NoEvidence)
         Rewrite -> Retriever
+        NoEvidence -> END
         Generation -> END
 
     This layout is the reference pattern for local multimodal retrieval loops.
@@ -83,7 +85,9 @@ class LocalVectorStoreAdaptiveRAGLayout(GraphLayout):
         }
 
     def layout(self) -> None:
-        ## NODES
+        self.NO_EVIDENCE_NODE = NativeNode(
+            self.CONFIG_NODES["NO_EVIDENCE_NODE"]["name"], report_missing_evidence
+        )
         self.GENERATION_NODE = SimpleNode(
             enhancer=GenerateAnswerAsyncInvoke(self.GENERATION_CHAIN),
             name=self.CONFIG_NODES["GENERATION_NODE"]["name"],
@@ -100,11 +104,11 @@ class LocalVectorStoreAdaptiveRAGLayout(GraphLayout):
             metadata=self.CONFIG_NODES["REWRITE_NODE"]["metadata"],
         )
 
-        ## EDGES
         self._EDGE_1 = SimpleEdge(start_key=START, end_key=self.RETRIEVER_NODE.name)
         self._EDGE_2 = ConditionalEdge(
             evaluator=GradeRewriteGenerate(self.GRADE_STRUCTURED_CHAIN),
             path_map={
+                "no_evidence": self.NO_EVIDENCE_NODE.name,
                 "generate": self.GENERATION_NODE.name,
                 "rewrite": self.REWRITE_NODE.name,
             },
@@ -115,3 +119,4 @@ class LocalVectorStoreAdaptiveRAGLayout(GraphLayout):
             start_key=self.REWRITE_NODE.name,
             end_key=self.RETRIEVER_NODE.name,
         )
+        self._EDGE_5 = SimpleEdge(start_key=self.NO_EVIDENCE_NODE.name, end_key=END)

@@ -29,8 +29,6 @@ from frankstate.entity.graph_layout import GraphLayout
 from frankstate.entity.node import SimpleNode, ToolGraphNode
 
 
-# NOTE: This is an example implementation for illustration purposes
-# NOTE: Here you can add other subgraphs as nodes
 class SimpleOakLayout(GraphLayout):
     """Minimal agent-with-tools layout.
 
@@ -69,7 +67,6 @@ class SimpleOakLayout(GraphLayout):
         }
 
     def layout(self) -> None:
-        ## NODES
         self.OAKLANG_NODE = SimpleNode(
             enhancer=SimpleMessagesAsyncInvoke(self.OAKLANG_AGENT),
             name=self.CONFIG_NODES["OAKLANG_NODE"]["name"],
@@ -84,7 +81,6 @@ class SimpleOakLayout(GraphLayout):
             metadata=self.CONFIG_NODES["SIMPLE_OAKTOOLS_NODE"]["metadata"],
         )
 
-        ## EDGES
         self._EDGE_1 = SimpleEdge(start_key=START, end_key=self.OAKLANG_NODE.name)
         self._EDGE_2 = SimpleEdge(
             start_key=self.OAKTOOLS_NODE.name,
