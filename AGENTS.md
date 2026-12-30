@@ -76,11 +76,21 @@ make release-prepare VERSION=x # what semantic-release calls; never by hand
 
 ## Example and notebook design
 
+- Register every example node in `config_nodes.yaml` with `id`, `name`, `type`
+  and `metadata`. For `type: native`, set `metadata.action_kind` to `callable`,
+  `runnable` or `subgraph`; identify compiled children by `metadata.layout`.
+  Load `CONFIG_NODES` with `load_node_registry()` in `build_runtime()`. Bind
+  actions in Python, forward the registered name and metadata in `layout()`,
+  and use the resulting node names in edges and `path_map`. This convention
+  belongs to the examples; keep frankstate independent of the registry.
+
 - Give each layout one observable LangGraph lesson. Define one direct `GraphLayout`
   subclass named `<Name>Layout` per `*_graph.py`, with `build_runtime()` and `layout()`.
   Keep topology explicit. Reuse state handlers, runnable builders and compiled subgraphs
   across independent layouts. Keep components in role-specific directories with
-  action-based names. Use Pydantic for runtime contracts. Leave `main.py` empty.
+  action-based names. Keep handler-specific logic in methods on that handler.
+  Extract shared, graph-independent domain logic into `utils/` when independent
+  components need it. Use Pydantic for runtime contracts. Leave `main.py` empty.
 - Name lessons `research/demo_<feature>_<layout_id>.ipynb` (shorten when clear).
   A comparison can share a notebook. Save each graph as Mermaid in
   `artifacts/layouts/<layout_id>.md` and link to it from the lesson.

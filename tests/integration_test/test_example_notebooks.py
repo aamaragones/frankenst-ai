@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
     "lesson",
     [
         "tool_node_simple_oak",
+        "conditional_routing_oak_router",
         "interrupt_oak_human_loop",
         "multimodal_local_rag",
         "retry_policy_ai_search_rag",

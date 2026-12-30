@@ -86,7 +86,9 @@ class LocalVectorStoreAdaptiveRAGLayout(GraphLayout):
 
     def layout(self) -> None:
         self.NO_EVIDENCE_NODE = NativeNode(
-            self.CONFIG_NODES["NO_EVIDENCE_NODE"]["name"], report_missing_evidence
+            self.CONFIG_NODES["NO_EVIDENCE_NODE"]["name"],
+            report_missing_evidence,
+            metadata=self.CONFIG_NODES["NO_EVIDENCE_NODE"]["metadata"],
         )
         self.GENERATION_NODE = SimpleNode(
             enhancer=GenerateAnswerAsyncInvoke(self.GENERATION_CHAIN),

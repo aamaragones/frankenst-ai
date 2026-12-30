@@ -118,14 +118,15 @@ print((await model.ainvoke("Name one evolution of Eevee.")).content)
 
 ## The layouts
 
-| Layout | Class | Pattern | Needs |
-| --- | --- | --- | --- |
-| [`pokedex_lookup`](../research/demo_state_enhancers_pokedex_lookup.ipynb) | `PokedexLookupLayout` | `input_schema` / `output_schema`: inspect internal updates and verify the projected result | Local data only |
-| [`pokedex_moves`](../research/demo_state_enhancers_pokedex_lookup.ipynb) | `PokedexMovesLayout` | Reuse the lookup handlers and return moves | Local data only |
-| [`simple_oak`](../research/demo_tool_node_simple_oak.ipynb) | `SimpleOakLayout` | Does `ToolNode` answer one call before Oak finishes? | `model` |
-| [`oak_human_loop`](../research/demo_interrupt_oak_human_loop.ipynb) | `OakHumanLoopLayout` | Compare zero executions after feedback with one after approval | `low_model`, a checkpointer at `compile()` |
-| [`local_vectorstore_rag`](../research/demo_multimodal_local_rag.ipynb) | `LocalVectorStoreAdaptiveRAGLayout` | Retrieve PDF passages and original frames, rewrite once on a miss | Vision `model`, `embeddings` |
-| [`ai_search_rag`](../research/demo_retry_policy_ai_search_rag.ipynb) | `AISearchAdaptiveRAGLayout` | Retry a transient search failure once with `RetryPolicy` | Azure profile, `model`, `embeddings`, `AZURE_SEARCH_*` |
+| Layout | What the workflow does | Class | Pattern | Needs |
+| --- | --- | --- | --- | --- |
+| [`pokedex_lookup`](../research/demo_state_enhancers_pokedex_lookup.ipynb) | Looks up a Pokémon by name and lists its next evolutions. | `PokedexLookupLayout` | Project internal state with `input_schema` and `output_schema` | Local data only |
+| [`pokedex_moves`](../research/demo_state_enhancers_pokedex_lookup.ipynb) | Lists the moves recorded for a Pokémon in the local Pokédex. | `PokedexMovesLayout` | Reuse lookup handlers across independent graphs | Local data only |
+| [`oak_router`](../research/demo_conditional_routing_oak_router.ipynb) | Delegates a trainer’s question to the evolution or moves workflow, or offers help. | `OakRouterLayout` | Reuse compiled Pokédex subgraphs as `NativeNode` actions and select a branch from `START` | Local data only |
+| [`simple_oak`](../research/demo_tool_node_simple_oak.ipynb) | Oak uses tools to answer questions about evolutions and moves. | `SimpleOakLayout` | Follow a tool call through `ToolNode` and back to the agent | `model` |
+| [`oak_human_loop`](../research/demo_interrupt_oak_human_loop.ipynb) | Oak asks for approval before running a sensitive tool. | `OakHumanLoopLayout` | Pause with `interrupt` and resume with approval or feedback | `low_model`, a checkpointer at `compile()` |
+| [`local_vectorstore_rag`](../research/demo_multimodal_local_rag.ipynb) | Answers questions using text passages and original images from local PDFs. | `LocalVectorStoreAdaptiveRAGLayout` | Grade retrieved evidence and rewrite the query once if needed | Vision `model`, `embeddings` |
+| [`ai_search_rag`](../research/demo_retry_policy_ai_search_rag.ipynb) | Answers questions using documents retrieved from Azure AI Search. | `AISearchAdaptiveRAGLayout` | Retry a transient search failure once with `RetryPolicy` | Azure profile, `model`, `embeddings`, `AZURE_SEARCH_*` |
 
 The last column describes live execution. Run the notebooks in order with
 scripted models first. Lessons 01–04 use `make install-dev`; lesson 05
@@ -177,10 +178,15 @@ are disabled. A live run requires the Azure profile, `AZURE_SEARCH_SERVICE_ENDPO
 `AZURE_SEARCH_API_KEY`, an existing `demo-rag-multimodal-index` and embeddings
 compatible with the index. Use lesson 04 for local retrieval.
 
-The model-backed layouts follow the two-phase contract: `build_runtime()` asks
-`LLMServices.launch().require(...)` for its clients and builds the runnable builders;
-`layout()` declares nodes and edges, reading node names from `config_nodes.yaml` through
-`load_node_registry()`. A typo in that yaml fails on load, not inside `compile()`.
+Every example loads [config_nodes.yaml](../src/core_ai_examples/config/config_nodes.yaml)
+with `load_node_registry()` in `build_runtime()`. Model-backed layouts also request
+their clients through `LLMServices.launch().require(...)`. In `layout()`, each node
+receives its registered name and metadata. Edges refer to the resulting node names.
+
+For `type: native`, `metadata.action_kind` identifies a `callable`, `runnable` or
+`subgraph`. Oak Router compiles `pokedex_lookup` and `pokedex_moves` in Python
+and registers each as a node. Their `metadata.layout` values identify the child
+workflows in traces. The help branch runs a Python callable.
 
 Tools are declared by name in the same file: `OAKTOOLS_NODE.metadata.tools` is what the
 agent binds, `HUMAN_REVIEW_NODE.metadata.sensitive_tools` what pauses for review, and
@@ -194,6 +200,7 @@ Every notebook saves its compiled layouts as `artifacts/layouts/<layout_id>.md`
 using `save_layout_diagram(layout_id, graph)`. GitHub renders the Mermaid block
 directly. Re-running the notebook refreshes the same file. Browse
 [Simple Oak](../artifacts/layouts/simple_oak.md),
+[Oak router](../artifacts/layouts/oak_router.md),
 [human review](../artifacts/layouts/oak_human_loop.md),
 [local RAG](../artifacts/layouts/local_vectorstore_rag.md) or
 [Azure AI Search](../artifacts/layouts/ai_search_rag.md), or call

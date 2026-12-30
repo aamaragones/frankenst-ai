@@ -1,0 +1,79 @@
+"""Choose one local Pokédex subgraph or offer help at START."""
+
+from typing import Any
+
+from langchain_core.runnables import Runnable
+from langgraph.graph import END, START, StateGraph
+
+from core_ai_examples.components.edges.evaluators.route_trainer_question import (
+    RouteTrainerQuestion,
+)
+from core_ai_examples.components.nodes.native.offer_trainer_help import (
+    offer_trainer_help,
+)
+from core_ai_examples.config.graph_layout.pokedex_lookup_graph import (
+    PokedexLookupLayout,
+)
+from core_ai_examples.config.graph_layout.pokedex_moves_graph import PokedexMovesLayout
+from core_ai_examples.config.settings import get_settings
+from core_ai_examples.schemas.stategraph.pokedex import (
+    MovesOutput,
+    MovesState,
+    PokedexInput,
+    PokedexOutput,
+    PokedexState,
+)
+from core_ai_examples.utils.config_loader import load_node_registry
+from frankstate import WorkflowBuilder
+from frankstate.entity.edge import ConditionalEdge, SimpleEdge
+from frankstate.entity.graph_layout import GraphLayout
+from frankstate.entity.node import NativeNode
+
+
+class OakRouterLayout(GraphLayout):
+    """Route a trainer question to one compiled lookup or a help response."""
+
+    EVOLUTION: Runnable[PokedexInput, PokedexOutput]
+    MOVES: Runnable[PokedexInput, MovesOutput]
+    CONFIG_NODES: dict[str, dict[str, Any]]
+
+    def build_runtime(self) -> dict[str, Any]:
+        return {
+            "CONFIG_NODES": load_node_registry(get_settings().config_nodes_file_path),
+            "EVOLUTION": WorkflowBuilder(
+                layout=PokedexLookupLayout,
+                workflow=StateGraph(
+                    PokedexState, input_schema=PokedexInput, output_schema=PokedexOutput
+                ),
+            ).compile(),
+            "MOVES": WorkflowBuilder(
+                layout=PokedexMovesLayout,
+                workflow=StateGraph(
+                    MovesState, input_schema=PokedexInput, output_schema=MovesOutput
+                ),
+            ).compile(),
+        }
+
+    def layout(self) -> None:
+        evolution = self.CONFIG_NODES["OAK_ROUTER_EVOLUTION"]
+        moves = self.CONFIG_NODES["OAK_ROUTER_MOVES"]
+        help_node = self.CONFIG_NODES["OAK_ROUTER_HELP"]
+        self.evolution = NativeNode(
+            evolution["name"], self.EVOLUTION, metadata=evolution["metadata"]
+        )
+        self.moves = NativeNode(moves["name"], self.MOVES, metadata=moves["metadata"])
+        self.help = NativeNode(
+            help_node["name"], offer_trainer_help, metadata=help_node["metadata"]
+        )
+        self.entry = ConditionalEdge(
+            source=START,
+            evaluator=RouteTrainerQuestion(),
+            path_map={
+                "evolve": self.evolution.name,
+                "moves": self.moves.name,
+                "help": self.help.name,
+            },
+        )
+        self.evolution_end = SimpleEdge(self.evolution.name, END)
+        self.moves_end = SimpleEdge(self.moves.name, END)
+        self.help_end = SimpleEdge(self.help.name, END)

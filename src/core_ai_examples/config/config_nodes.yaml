@@ -11,20 +11,48 @@ nodes:
   - id: POKEDEX_NORMALIZE
     name: normalize
     type: enhancer
+    metadata:
+      description: Normalize the species name for lookup.
 
   - id: POKEDEX_LOOKUP
     name: lookup
     type: enhancer
+    metadata:
+      description: Find the species in the local Pokédex.
 
   - id: POKEDEX_MOVES
     name: list_moves
     type: native
+    metadata:
+      action_kind: callable
 
   - id: POKEDEX_FORMAT
     name: format
     type: native
+    metadata:
+      action_kind: callable
 
   ##################### OAKLANG NODES ####################
+
+  - id: OAK_ROUTER_EVOLUTION
+    name: EvolutionLookup
+    type: native
+    metadata:
+      action_kind: subgraph
+      layout: pokedex_lookup
+
+  - id: OAK_ROUTER_MOVES
+    name: MoveLookup
+    type: native
+    metadata:
+      action_kind: subgraph
+      layout: pokedex_moves
+
+  - id: OAK_ROUTER_HELP
+    name: TrainerHelp
+    type: native
+    metadata:
+      action_kind: callable
 
   - id: OAKLANG_NODE
     name: OakLangAgent
@@ -61,6 +89,8 @@ nodes:
   - id: NO_EVIDENCE_NODE
     name: NoEvidence
     type: native
+    metadata:
+      action_kind: callable
 
   - id: GENERATION_NODE
     name: GenerationNode

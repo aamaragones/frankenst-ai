@@ -32,10 +32,20 @@ class PokedexLookupLayout(GraphLayout):
 
         # NOTE: Both graphs reuse these handlers. Only the final projection changes.
         normalize_node = SimpleNode(
-            NormalizeSpeciesName(), nodes["POKEDEX_NORMALIZE"]["name"]
+            NormalizeSpeciesName(),
+            nodes["POKEDEX_NORMALIZE"]["name"],
+            metadata=nodes["POKEDEX_NORMALIZE"]["metadata"],
         )
-        lookup_node = SimpleNode(LookupSpecies(), nodes["POKEDEX_LOOKUP"]["name"])
-        format_node = NativeNode(nodes["POKEDEX_FORMAT"]["name"], format_evolutions)
+        lookup_node = SimpleNode(
+            LookupSpecies(),
+            nodes["POKEDEX_LOOKUP"]["name"],
+            metadata=nodes["POKEDEX_LOOKUP"]["metadata"],
+        )
+        format_node = NativeNode(
+            nodes["POKEDEX_FORMAT"]["name"],
+            format_evolutions,
+            metadata=nodes["POKEDEX_FORMAT"]["metadata"],
+        )
 
         # NOTE: SequenceEdge connects adjacent nodes. The layout supplies both boundaries.
         self.start = SimpleEdge(START, normalize_node.name)

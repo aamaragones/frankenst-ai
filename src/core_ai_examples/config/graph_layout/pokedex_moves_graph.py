@@ -31,10 +31,20 @@ class PokedexMovesLayout(GraphLayout):
 
         # NOTE: The shared handlers need only the query and normalized channels.
         normalize_node = SimpleNode(
-            NormalizeSpeciesName(), nodes["POKEDEX_NORMALIZE"]["name"]
+            NormalizeSpeciesName(),
+            nodes["POKEDEX_NORMALIZE"]["name"],
+            metadata=nodes["POKEDEX_NORMALIZE"]["metadata"],
         )
-        lookup_node = SimpleNode(LookupSpecies(), nodes["POKEDEX_LOOKUP"]["name"])
-        moves_node = NativeNode(nodes["POKEDEX_MOVES"]["name"], list_moves)
+        lookup_node = SimpleNode(
+            LookupSpecies(),
+            nodes["POKEDEX_LOOKUP"]["name"],
+            metadata=nodes["POKEDEX_LOOKUP"]["metadata"],
+        )
+        moves_node = NativeNode(
+            nodes["POKEDEX_MOVES"]["name"],
+            list_moves,
+            metadata=nodes["POKEDEX_MOVES"]["metadata"],
+        )
 
         self.start = SimpleEdge(START, normalize_node.name)
         self.steps = SequenceEdge([normalize_node, lookup_node, moves_node])
