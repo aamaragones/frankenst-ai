@@ -306,8 +306,19 @@ carries a system prompt.
   on port 8000; the root `Dockerfile` runs the same process. A human-review pause ends
   the tool call with the review question, since nothing resumes it over MCP. The client
   walkthrough now lives in [Simple Oak](../research/demo_tool_node_simple_oak.ipynb).
-  Its optional cell uses `langchain.mcp.MCPAdapter` with an in-process server
-  to compare the same evolution call through the graph's `ToolNode`.
+  The HTTP tools run whole workflows that need model or retrieval services.
+  For offline discovery, Simple Oak uses a separate read-only
+  [`server_pokedex`](../src/core_ai_examples/services/mcp/server_pokedex.py)
+  over MCP Streamable HTTP. The notebook starts a temporary loopback server
+  and connects `MCPAdapter(StreamableHttpTransport(url))` to `/mcp` to
+  discover `get_evolution` and `score_matchup`.
+  The notebook compares evolution via `ToolNode` and distinguishes a zero score
+  from an unknown species. No Ollama, credentials or external service is needed.
+  `make test-mcp` checks HTTP shutdown on normal exit and on a client error.
+  For standalone use in the MCP environment, run
+  `PYTHONPATH=src python -m core_ai_examples.services.mcp.server_pokedex`
+  and pass the advertised URL to `StreamableHttpTransport`. Use a separate
+  port if OakLang is already running (`FASTMCP_PORT`).
 - **Azure Functions** (`src/core_ai_examples/services/functions/`): an EventGrid indexer
   and two MCP tools. The container copies `function_app.py` and `host.json` to
   `/home/site/wwwroot`. Blueprints use the same package imports in the checkout
