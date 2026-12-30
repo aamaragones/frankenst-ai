@@ -95,6 +95,7 @@ Choose a schema by the boundary where data is consumed:
 | `interrupt/` | Pause requests and resume decisions |
 | `structured_output/` | Model response schemas |
 | `custom_input/` | Served agent startup parameters outside the conversation, such as `PokedexCustomInput.language` |
+| `responses/` | HTTP message envelopes accepted by local Responses handlers |
 
 For example, `GymRequest` describes the whole roster, `Matchup` carries one
 slot and its gym, and `Score` describes one row of the shared `scores` channel.
@@ -104,6 +105,16 @@ must remain independent of components, layouts and services.
 
 These rules guide the reference application. Use [SDK specifications](#sdk-specifications)
 when a change affects the behavior published to SDK consumers.
+
+### Async examples
+
+Await graph calls with `ainvoke` and inspect updates with `astream`. Bound
+`abatch` concurrency for model calls. Keep HTTP clients open through the last
+await and close them on failure too. Offload blocking filesystem access, PDF
+partitioning and synchronous SDK calls with `asyncio.to_thread` when running
+inside an event loop. Pure calculations can stay synchronous. MLflow `predict`
+and the Azure Functions using synchronous Search and Blob clients run in
+synchronous workers. Avoid wrapping a blocking call in an `async def` alone.
 
 ## The Makefile is the single interface
 

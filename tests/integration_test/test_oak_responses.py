@@ -12,7 +12,43 @@ from core_ai_examples.config.graph_layout.oak_router_graph import (
 )
 from core_ai_examples.config.settings import get_settings
 from core_ai_examples.schemas.stategraph.oak_router import OakRouterState
+from core_ai_examples.services.responses.pokedex import create_app
 from frankstate import WorkflowBuilder
+
+
+def test_local_asgi_factory_rejects_bad_requests_and_serves_sse():
+    async def run():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=create_app()),
+            base_url="http://test.invalid",
+        ) as client:
+            data = {
+                "model": get_settings().responses.target,
+                "input": [{"role": "user", "content": "Charmander"}],
+            }
+            assert (await client.post("/v1/responses", json={})).status_code == 400
+            assert (
+                await client.post(
+                    "/v1/responses", json={**data, "model": data["model"] + "-unknown"}
+                )
+            ).status_code == 404
+            result = await client.post("/v1/responses", json={**data, "stream": True})
+            assert result.headers["content-type"].startswith("text/event-stream")
+            events = [
+                json.loads(line[6:])
+                for line in result.text.splitlines()
+                if line.startswith("data: ")
+            ]
+            assert [event["sequence_number"] for event in events] == list(
+                range(len(events))
+            )
+            assert events[-1]["type"] == "response.completed"
+            assert (
+                "".join(event["delta"] for event in events[:-1])
+                == "Charmander evolves into Charmeleon."
+            )
+
+    asyncio.run(run())
 
 
 @pytest.mark.parametrize(

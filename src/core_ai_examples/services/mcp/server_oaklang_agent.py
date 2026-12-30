@@ -1,5 +1,6 @@
 """FastMCP server exposing the reference graphs as tools; runs in the `mcp` env."""
 
+import asyncio
 import logging
 from collections.abc import Mapping
 from uuid import uuid4
@@ -35,9 +36,12 @@ async def run_oaklang_agent(input: str, headers: Mapping[str, str]) -> str:
     if headers.get("x-custom-header") != "admin":
         return "Unauthorized: Invalid permission to access OakLangAgent."
 
-    graph = WorkflowBuilder(
-        layout=OakHumanLoopLayout, workflow=StateGraph(state_schema=SharedState)
-    ).compile(checkpointer=InMemorySaver())
+    builder = await asyncio.to_thread(
+        WorkflowBuilder,
+        layout=OakHumanLoopLayout,
+        workflow=StateGraph(state_schema=SharedState),
+    )
+    graph = builder.compile(checkpointer=InMemorySaver())
     config: RunnableConfig = {"configurable": {"thread_id": str(uuid4())}}
     response = await graph.ainvoke({"messages": [HumanMessage(content=input)]}, config)
     if interrupts := response.get("__interrupt__"):
@@ -46,10 +50,12 @@ async def run_oaklang_agent(input: str, headers: Mapping[str, str]) -> str:
 
 
 async def run_adaptive_rag(input: str) -> str:
-    graph = WorkflowBuilder(
+    builder = await asyncio.to_thread(
+        WorkflowBuilder,
         layout=LocalVectorStoreAdaptiveRAGLayout,
         workflow=StateGraph(state_schema=RAGState, input_schema=SharedState),
-    ).compile()
+    )
+    graph = builder.compile()
     response = await graph.ainvoke({"messages": [HumanMessage(content=input)]})
     return str(response["messages"][-1].content)
 

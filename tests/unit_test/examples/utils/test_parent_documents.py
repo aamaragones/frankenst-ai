@@ -13,8 +13,8 @@ from pydantic import ValidationError
 
 from core_ai_examples.utils.rag.local_chroma import (
     LangChainMultiVectorDocumentIndexer,
+    aget_or_create_local_vectorstore,
     create_local_docstore,
-    get_or_create_local_vectorstore,
 )
 from core_ai_examples.utils.rag.parent_documents import MultiVectorRetriever
 
@@ -30,14 +30,16 @@ def test_persistent_index_is_built_once(tmp_path: Path, strategy: str) -> None:
     parents = tmp_path / "parents"
 
     def open_index():
-        return get_or_create_local_vectorstore(
-            model,
-            model,
-            embeddings,
-            persist_directory=tmp_path / "vectors",
-            docstore_directory=parents,
-            rag_docs_directory=tmp_path,
-            extraction_strategy=strategy,
+        return asyncio.run(
+            aget_or_create_local_vectorstore(
+                model,
+                model,
+                embeddings,
+                persist_directory=tmp_path / "vectors",
+                docstore_directory=parents,
+                rag_docs_directory=tmp_path,
+                extraction_strategy=strategy,
+            )
         )
 
     def extract(indexer, min_image_size):
@@ -64,12 +66,14 @@ def test_unknown_extraction_strategy_fails_before_creating_storage(
 ) -> None:
     model = FakeListChatModel(responses=["unused"])
     with pytest.raises(ValidationError, match="extraction_strategy"):
-        get_or_create_local_vectorstore(
-            model,
-            model,
-            DeterministicFakeEmbedding(size=8),
-            persist_directory=tmp_path / "vectors",
-            extraction_strategy="invalid",
+        asyncio.run(
+            aget_or_create_local_vectorstore(
+                model,
+                model,
+                DeterministicFakeEmbedding(size=8),
+                persist_directory=tmp_path / "vectors",
+                extraction_strategy="invalid",
+            )
         )
     assert not (tmp_path / "vectors").exists()
 

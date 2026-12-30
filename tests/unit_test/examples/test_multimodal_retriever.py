@@ -26,9 +26,9 @@ def test_image_caption_is_searchable_but_only_the_frame_reaches_generation() -> 
     vectors = Mock(spec=VectorStore)
     indexer = LangChainMultiVectorDocumentIndexer(model, model, vectors)
     indexer.elements["images"] = ["ZnJhbWU="]
-    indexer.prepare_passages_and_image_captions()
-    indexer.embed_store_documents()
-    summaries = vectors.add_documents.call_args.args[0]
+    asyncio.run(indexer.aprepare_passages_and_image_captions())
+    asyncio.run(indexer.aembed_store_documents())
+    summaries = vectors.aadd_documents.await_args.args[0]
     assert summaries[0].page_content == "A bright reflection"
     assert summaries[0].metadata["content_type"] == "images"
     vectors.asimilarity_search = AsyncMock(return_value=summaries)

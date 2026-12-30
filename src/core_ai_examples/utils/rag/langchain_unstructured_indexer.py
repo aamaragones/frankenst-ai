@@ -53,7 +53,7 @@ class LangChainMultiVectorDocumentIndexer(UnstructuredPDFIndexerBase):
         else:
             raise ValueError("Provide a path or azure_blob info.")
 
-    def embed_store_documents(self) -> None:
+    async def aembed_store_documents(self) -> None:
         """Store each chunk under its summary's vector so a hit returns the full parent."""
         for content_type in ["texts", "tables", "images"]:
             chunks_list = self.elements[content_type]
@@ -83,8 +83,8 @@ class LangChainMultiVectorDocumentIndexer(UnstructuredPDFIndexerBase):
                     )
                     for i in range(len(chunks_list))
                 ]
-                self.retriever.vectorstore.add_documents(summary_docs)
-                self.retriever.docstore.mset(
+                await self.retriever.vectorstore.aadd_documents(summary_docs)
+                await self.retriever.docstore.amset(
                     list(zip(chunk_ids, parent_docs, strict=True))
                 )
 

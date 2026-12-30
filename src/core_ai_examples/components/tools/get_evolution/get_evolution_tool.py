@@ -28,6 +28,11 @@ class GetEvolutionTool(BaseTool):
         self.args_schema = self.config.args_schema
         self.return_direct = self.config.return_direct
 
+    async def _arun(self, pokemon_name: str) -> list[str]:
+        if self.live:
+            return await GetEvolution.arun(pokemon_name)
+        return self._run(pokemon_name)
+
     def _run(
         self, pokemon_name: str, run_manager: CallbackManagerForToolRun | None = None
     ) -> list[str]:

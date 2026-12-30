@@ -15,6 +15,7 @@ from core_ai_examples.services.llm.llm_services import LLMRuntime, LLMServices
 
 _MANAGED_ENV = (
     "POKEDEX_TARGET",
+    "POKEAPI_BASE_URL",
     "FRANK_CORE_PACKAGE_PATH",
     "LOG_LEVEL",
     "FRANK_LOG_LEVEL",

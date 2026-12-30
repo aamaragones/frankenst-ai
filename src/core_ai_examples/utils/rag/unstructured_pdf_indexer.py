@@ -119,9 +119,9 @@ class UnstructuredPDFIndexerBase:
                 images.append(base64.b64encode(buffer.getvalue()).decode("ascii"))
         self.elements = {"texts": chunks, "tables": [], "images": images}
 
-    def prepare_passages_and_image_captions(self) -> None:
+    async def aprepare_passages_and_image_captions(self) -> None:
         """Embed short passages verbatim and caption frames sequentially on local hardware."""
-        captions = self._retry_batch(
+        captions = await self._retry_abatch(
             self._image_summary_chain(),
             [{"image": frame} for frame in self.elements["images"]],
             config={"max_concurrency": 1},
@@ -194,6 +194,34 @@ class UnstructuredPDFIndexerBase:
             raise RuntimeError("An image model is required to summarize images.")
         prompt = ChatPromptTemplate.from_messages(_IMAGE_PROMPT)
         return prompt | self.image_model | StrOutputParser()
+
+    @retry(
+        wait=wait_exponential(multiplier=1, min=4, max=60),
+        stop=stop_after_attempt(5),
+        retry=retry_if_exception(_is_azure_http_error),
+        reraise=True,
+    )
+    async def _retry_abatch(
+        self,
+        chain: Runnable[Any, Any],
+        inputs: list[Any],
+        config: RunnableConfig | None = None,
+    ) -> list[Any]:
+        return await chain.abatch(inputs, config or RunnableConfig(max_concurrency=3))
+
+    async def asummarize_elements(self) -> None:
+        """Bound each batch and publish summaries only after all three succeed."""
+        chain = self._text_table_summary_chain()
+        self.summaries = {
+            "texts": await self._retry_abatch(chain, self.elements["texts"]),
+            "tables": await self._retry_abatch(
+                chain, [self._format_table(t) for t in self.elements["tables"]]
+            ),
+            "images": await self._retry_abatch(
+                self._image_summary_chain(),
+                [{"image": frame} for frame in self.elements["images"]],
+            ),
+        }
 
     @retry(
         wait=wait_exponential(multiplier=1, min=4, max=60),

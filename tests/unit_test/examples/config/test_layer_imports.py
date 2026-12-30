@@ -125,6 +125,21 @@ def test_components_consume_schema_models_without_defining_them() -> None:
                     }, path
 
 
+def test_async_handlers_avoid_sync_runnable_calls() -> None:
+    for path in (EXAMPLES / "components").rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for method in ast.walk(tree):
+            if isinstance(method, ast.AsyncFunctionDef):
+                for node in ast.walk(method):
+                    if isinstance(node, ast.Call) and isinstance(
+                        node.func, ast.Attribute
+                    ):
+                        assert node.func.attr not in {"invoke", "batch", "stream"}, (
+                            path,
+                            node.lineno,
+                        )
+
+
 def test_schemas_never_import_components() -> None:
     for path in (EXAMPLES / "schemas").rglob("*.py"):
         assert "components" not in _layers(path), path

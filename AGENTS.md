@@ -76,6 +76,11 @@ make release-prepare VERSION=x # what semantic-release calls; never by hand
 
 ## Example and notebook design
 
+- Prefer `ainvoke`, `astream` and bounded `abatch` for I/O. Use async HTTP
+  clients with timeouts and explicit cleanup. Offload blocking PDF and storage
+  work with `asyncio.to_thread`. Keep pure calculations and required sync
+  entry points such as MLflow `predict` synchronous. Never start a nested event loop.
+
 - Prefer `StateEnhancer` with `SimpleNode` for application state updates,
   `StateEvaluator` for routing and `StateCommander` for combined updates and
   routing. Keep independent calculations pure. Use `NativeNode` for compiled

@@ -100,13 +100,29 @@ model, = LLMServices.launch(config, force_reload=True).require("model")
 print((await model.ainvoke("Name one evolution of Eevee.")).content)
 ```
 
+### Local Responses server
+
+The [Oak Router lesson](../research/demo_conditional_routing_oak_router.ipynb)
+uses HTTPX's ASGI transport for an offline run. To try the same application
+over HTTP, run this from the checkout with the examples environment active:
+
+```bash
+PYTHONPATH=src python -m uvicorn core_ai_examples.services.responses.pokedex:create_app --factory --host 127.0.0.1
+```
+
+Keep this unauthenticated demo on loopback. `POST /v1/responses` accepts
+`model` (the configured `POKEDEX_TARGET`), one user message in `input` and
+optional `stream: true`. The handler awaits the complete lookup, then sends
+JSON or splits the answer into SSE text deltas and a completion event.
+This illustrates transport framing after the deterministic lookup finishes.
+
 ### Databricks Model Serving
 
 The [bilingual Pokédex](../research/demo_responses_bilingual_pokedex.ipynb)
 exercises `ResponsesAgent.predict` offline. Send one user message with a species
 and `extra_body={"custom_inputs": {"language": "es"}}`. `language` is required
 and accepts `en` or `es`. `POKEDEX_TARGET` selects the logical endpoint name.
-The installed Databricks client sends `custom_inputs` alongside `model` and `input`
+`AsyncDatabricksOpenAI` sends `custom_inputs` alongside `model` and `input`
 to `/serving-endpoints/responses`. The lesson intercepts HTTP before network I/O.
 Live serving and streaming remain unverified.
 
@@ -156,6 +172,9 @@ Oak reads the local Pokédex by default. `random_movements` returns the recorded
 moves in catalog order. Missing species return an empty list. To query PokéAPI
 explicitly, instantiate `GetEvolutionTool(live=True)` or
 `RandomMovementsTool(live=True)` and use `await tool.ainvoke(...)`.
+Both live tools use HTTPX with ten-second timeouts. `POKEAPI_BASE_URL`
+selects the HTTPS API root without a trailing slash. The default local tools
+perform no network calls.
 
 ### Retrieval and retry limits
 
@@ -173,7 +192,7 @@ Qwen for vision and generation, and embeddinggemma for vector search.
 Unstructured's `fast` strategy partitions digital text. `pypdf` extracts
 embedded frames directly. This path needs neither OCR nor layout model downloads.
 
-`get_or_create_local_vectorstore(extraction_strategy="embedded", ...)` builds
+`await aget_or_create_local_vectorstore(extraction_strategy="embedded", ...)` builds
 the corpus on first use. Chroma persists passages and image captions in
 `artifacts/.chromadb/` and the parent store keeps originals in `artifacts/.docstore/`.
 Each hit points to a parent document. The first question searches the text

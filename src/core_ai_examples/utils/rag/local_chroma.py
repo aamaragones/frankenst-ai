@@ -1,5 +1,6 @@
 """Build or reload the local Chroma multi-vector store used by the RAG layouts."""
 
+import asyncio
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
@@ -141,7 +142,7 @@ def _get_pdf_paths(rag_docs_directory: str | Path | None) -> list[Path]:
 
 
 @validate_call
-def bootstrap_local_vectorstore(
+async def abootstrap_local_vectorstore(
     llm: InstanceOf[BaseLanguageModel[Any]],
     llm_multimodal: InstanceOf[BaseLanguageModel[Any]],
     embeddings: InstanceOf[Embeddings],
@@ -157,14 +158,15 @@ def bootstrap_local_vectorstore(
     Images smaller than `min_image_size` are ignored during extraction to avoid indexing icons
     and decorative assets that add noise to the retriever.
     """
-    vectorstore = create_local_vectorstore(
+    vectorstore = await asyncio.to_thread(
+        create_local_vectorstore,
         embeddings=embeddings,
         collection_name=collection_name,
         persist_directory=persist_directory,
     )
-    docstore = create_local_docstore(docstore_directory)
+    docstore = await asyncio.to_thread(create_local_docstore, docstore_directory)
 
-    for pdf_path in _get_pdf_paths(rag_docs_directory):
+    for pdf_path in await asyncio.to_thread(_get_pdf_paths, rag_docs_directory):
         indexer = LangChainMultiVectorDocumentIndexer(
             llm=llm,
             llm_multimodal=llm_multimodal,
@@ -172,20 +174,22 @@ def bootstrap_local_vectorstore(
             store=docstore,
             id_key=LOCAL_DOC_ID_KEY,
         )
-        indexer.load_pdf(str(pdf_path))
+        await asyncio.to_thread(indexer.load_pdf, str(pdf_path))
         if extraction_strategy == "embedded":
-            indexer.extract_pdf_text_and_embedded_images(min_image_size)
-            indexer.prepare_passages_and_image_captions()
+            await asyncio.to_thread(
+                indexer.extract_pdf_text_and_embedded_images, min_image_size
+            )
+            await indexer.aprepare_passages_and_image_captions()
         else:
-            indexer.split_pdf(min_image_size=min_image_size)
-            indexer.summarize_elements()
-        indexer.embed_store_documents()
+            await asyncio.to_thread(indexer.split_pdf, min_image_size=min_image_size)
+            await indexer.asummarize_elements()
+        await indexer.aembed_store_documents()
 
     return vectorstore
 
 
 @validate_call
-def get_or_create_local_vectorstore(
+async def aget_or_create_local_vectorstore(
     llm: InstanceOf[BaseLanguageModel[Any]],
     llm_multimodal: InstanceOf[BaseLanguageModel[Any]],
     embeddings: InstanceOf[Embeddings],
@@ -197,20 +201,21 @@ def get_or_create_local_vectorstore(
     extraction_strategy: Literal["hi_res", "embedded"] = "hi_res",
 ) -> Chroma:
     """Return the local persistent Chroma collection, bootstrapping it when no persistence exists yet."""
-    vectorstore = create_local_vectorstore(
+    vectorstore = await asyncio.to_thread(
+        create_local_vectorstore,
         embeddings=embeddings,
         collection_name=collection_name,
         persist_directory=persist_directory,
     )
 
-    has_collection_data = vectorstore._collection.count() > 0
-    has_docstore_data = _docstore_has_data(docstore_directory)
+    has_collection_data = await asyncio.to_thread(vectorstore._collection.count) > 0
+    has_docstore_data = await asyncio.to_thread(_docstore_has_data, docstore_directory)
 
     if has_collection_data and has_docstore_data:
         return vectorstore
 
     if not has_collection_data and not has_docstore_data:
-        return bootstrap_local_vectorstore(
+        return await abootstrap_local_vectorstore(
             llm=llm,
             llm_multimodal=llm_multimodal,
             embeddings=embeddings,
