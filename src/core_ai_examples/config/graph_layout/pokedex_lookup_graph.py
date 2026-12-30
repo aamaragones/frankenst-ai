@@ -4,16 +4,18 @@ from typing import Any
 
 from langgraph.graph import END, START
 
+from core_ai_examples.components.nodes.enhancers.format_evolutions import (
+    FormatEvolutions,
+)
 from core_ai_examples.components.nodes.enhancers.lookup_species import LookupSpecies
 from core_ai_examples.components.nodes.enhancers.normalize_species_name import (
     NormalizeSpeciesName,
 )
-from core_ai_examples.components.nodes.native.format_evolutions import format_evolutions
 from core_ai_examples.config.settings import get_settings
 from core_ai_examples.utils.config_loader import load_node_registry
 from frankstate.entity.edge import SequenceEdge, SimpleEdge
 from frankstate.entity.graph_layout import GraphLayout
-from frankstate.entity.node import NativeNode, SimpleNode
+from frankstate.entity.node import SimpleNode
 
 
 # NOTE: Other layouts can register this compiled graph as a NativeNode when they need the full lookup.
@@ -41,9 +43,9 @@ class PokedexLookupLayout(GraphLayout):
             nodes["POKEDEX_LOOKUP"]["name"],
             metadata=nodes["POKEDEX_LOOKUP"]["metadata"],
         )
-        format_node = NativeNode(
+        format_node = SimpleNode(
+            FormatEvolutions(),
             nodes["POKEDEX_FORMAT"]["name"],
-            format_evolutions,
             metadata=nodes["POKEDEX_FORMAT"]["metadata"],
         )
 

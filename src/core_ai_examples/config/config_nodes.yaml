@@ -22,15 +22,45 @@ nodes:
 
   - id: POKEDEX_MOVES
     name: list_moves
-    type: native
+    type: enhancer
     metadata:
-      action_kind: callable
+      description: List recorded moves.
 
   - id: POKEDEX_FORMAT
     name: format
-    type: native
+    type: enhancer
     metadata:
-      action_kind: callable
+      description: Project the next evolutions.
+
+  - id: PROFILE_TYPES
+    name: types
+    type: enhancer
+    metadata:
+      description: List the species types.
+
+  - id: PROFILE_EVOLUTION
+    name: evolution
+    type: enhancer
+    metadata:
+      description: Describe the next evolution stage.
+
+  - id: PROFILE_ASSEMBLE
+    name: assemble
+    type: enhancer
+    metadata:
+      description: Combine both profile branches.
+
+  - id: TEAM_INSPECT
+    name: inspect
+    type: enhancer
+    metadata:
+      description: Inspect a roster slot.
+
+  - id: TEAM_REPORT
+    name: report
+    type: enhancer
+    metadata:
+      description: Order inspections by slot.
 
   ##################### OAKLANG NODES ####################
 
@@ -50,9 +80,9 @@ nodes:
 
   - id: OAK_ROUTER_HELP
     name: TrainerHelp
-    type: native
+    type: enhancer
     metadata:
-      action_kind: callable
+      description: Suggest supported trainer questions.
 
   - id: OAKLANG_NODE
     name: OakLangAgent
@@ -88,9 +118,9 @@ nodes:
 
   - id: NO_EVIDENCE_NODE
     name: NoEvidence
-    type: native
+    type: enhancer
     metadata:
-      action_kind: callable
+      description: Finish retrieval without evidence.
 
   - id: GENERATION_NODE
     name: GenerationNode

@@ -67,8 +67,8 @@ The output schema limits the final result; intermediate updates remain visible.
 
 The notebook then builds a second graph for moves. Both graphs run the same
 `NormalizeSpeciesName` and `LookupSpecies` state enhancers through `SimpleNode`.
-The evolution graph finishes with `format_evolutions`;
-the move graph finishes with `list_moves` and returns `{"moves": ["Scratch", "Ember"]}`.
+The evolution graph finishes with `FormatEvolutions`;
+the move graph finishes with `ListMoves` and returns `{"moves": ["Scratch", "Ember"]}`.
 The final cell saves [pokedex_lookup.md](../artifacts/layouts/pokedex_lookup.md)
 and [pokedex_moves.md](../artifacts/layouts/pokedex_moves.md) from the compiled graphs.
 
@@ -123,6 +123,8 @@ print((await model.ainvoke("Name one evolution of Eevee.")).content)
 | [`pokedex_lookup`](../research/demo_state_enhancers_pokedex_lookup.ipynb) | Looks up a Pokémon by name and lists its next evolutions. | `PokedexLookupLayout` | Project internal state with `input_schema` and `output_schema` | Local data only |
 | [`pokedex_moves`](../research/demo_state_enhancers_pokedex_lookup.ipynb) | Lists the moves recorded for a Pokémon in the local Pokédex. | `PokedexMovesLayout` | Reuse lookup handlers across independent graphs | Local data only |
 | [`oak_router`](../research/demo_conditional_routing_oak_router.ipynb) | Delegates a trainer’s question to the evolution or moves workflow, or offers help. | `OakRouterLayout` | Reuse compiled Pokédex subgraphs as `NativeNode` actions and select a branch from `START` | Local data only |
+| [`pokemon_profile`](../research/demo_parallel_join_pokemon_profile.ipynb) | Combines a Pokémon’s types and evolution options into one profile. | `PokemonProfileLayout` | Join parallel branches of unequal length with one `SimpleEdge` | Local data only |
+| [`team_scout`](../research/demo_dynamic_send_team_scout.ipynb) | Inspects each team slot and flags unknown species without losing duplicates. | `TeamScoutLayout` | Dispatch with `Send`, collect with a reducer and limit `max_concurrency` | Local data only |
 | [`simple_oak`](../research/demo_tool_node_simple_oak.ipynb) | Oak uses tools to answer questions about evolutions and moves. | `SimpleOakLayout` | Follow a tool call through `ToolNode` and back to the agent | `model` |
 | [`oak_human_loop`](../research/demo_interrupt_oak_human_loop.ipynb) | Oak asks for approval before running a sensitive tool. | `OakHumanLoopLayout` | Pause with `interrupt` and resume with approval or feedback | `low_model`, a checkpointer at `compile()` |
 | [`local_vectorstore_rag`](../research/demo_multimodal_local_rag.ipynb) | Answers questions using text passages and original images from local PDFs. | `LocalVectorStoreAdaptiveRAGLayout` | Grade retrieved evidence and rewrite the query once if needed | Vision `model`, `embeddings` |
@@ -186,7 +188,13 @@ receives its registered name and metadata. Edges refer to the resulting node nam
 For `type: native`, `metadata.action_kind` identifies a `callable`, `runnable` or
 `subgraph`. Oak Router compiles `pokedex_lookup` and `pokedex_moves` in Python
 and registers each as a node. Their `metadata.layout` values identify the child
-workflows in traces. The help branch runs a Python callable.
+workflows in traces. The help branch uses `OfferTrainerHelp`.
+
+Use `SimpleNode` with a `StateEnhancer` for application state updates and
+`StateEvaluator` for routing. Use `StateCommander` when one operation updates
+state and chooses a destination. Keep independent calculations in pure functions.
+`NativeNode` preserves the original action when integrating compiled graphs or
+external runnables. All node kinds forward native LangGraph options.
 
 Tools are declared by name in the same file: `OAKTOOLS_NODE.metadata.tools` is what the
 agent binds, `HUMAN_REVIEW_NODE.metadata.sensitive_tools` what pauses for review, and
@@ -201,6 +209,8 @@ using `save_layout_diagram(layout_id, graph)`. GitHub renders the Mermaid block
 directly. Re-running the notebook refreshes the same file. Browse
 [Simple Oak](../artifacts/layouts/simple_oak.md),
 [Oak router](../artifacts/layouts/oak_router.md),
+[Pokémon profile](../artifacts/layouts/pokemon_profile.md),
+[team scout](../artifacts/layouts/team_scout.md),
 [human review](../artifacts/layouts/oak_human_loop.md),
 [local RAG](../artifacts/layouts/local_vectorstore_rag.md) or
 [Azure AI Search](../artifacts/layouts/ai_search_rag.md), or call

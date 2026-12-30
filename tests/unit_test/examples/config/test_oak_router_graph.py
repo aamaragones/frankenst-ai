@@ -32,7 +32,7 @@ def test_router_uses_registry_names_and_forwards_child_metadata():
         assert metadata["action_kind"] == "subgraph"
         assert metadata["layout"] == expected
         projection = "format" if name == "NextForms" else "list_moves"
-        assert child.get_graph().nodes[projection].metadata["action_kind"] == "callable"
+        assert child.get_graph().nodes[projection].metadata["description"]
     request = {"query": "Eevee", "question": "How does Eevee evolve?"}
     (update,) = graph.stream(request, stream_mode="updates")
     assert list(update) == ["NextForms"]

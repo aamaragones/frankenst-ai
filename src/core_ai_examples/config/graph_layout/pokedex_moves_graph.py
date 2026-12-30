@@ -4,16 +4,16 @@ from typing import Any
 
 from langgraph.graph import END, START
 
+from core_ai_examples.components.nodes.enhancers.list_moves import ListMoves
 from core_ai_examples.components.nodes.enhancers.lookup_species import LookupSpecies
 from core_ai_examples.components.nodes.enhancers.normalize_species_name import (
     NormalizeSpeciesName,
 )
-from core_ai_examples.components.nodes.native.list_moves import list_moves
 from core_ai_examples.config.settings import get_settings
 from core_ai_examples.utils.config_loader import load_node_registry
 from frankstate.entity.edge import SequenceEdge, SimpleEdge
 from frankstate.entity.graph_layout import GraphLayout
-from frankstate.entity.node import NativeNode, SimpleNode
+from frankstate.entity.node import SimpleNode
 
 
 class PokedexMovesLayout(GraphLayout):
@@ -40,9 +40,9 @@ class PokedexMovesLayout(GraphLayout):
             nodes["POKEDEX_LOOKUP"]["name"],
             metadata=nodes["POKEDEX_LOOKUP"]["metadata"],
         )
-        moves_node = NativeNode(
+        moves_node = SimpleNode(
+            ListMoves(),
             nodes["POKEDEX_MOVES"]["name"],
-            list_moves,
             metadata=nodes["POKEDEX_MOVES"]["metadata"],
         )
 

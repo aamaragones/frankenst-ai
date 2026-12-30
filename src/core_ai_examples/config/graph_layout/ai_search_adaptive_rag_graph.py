@@ -13,15 +13,15 @@ from core_ai_examples.components.edges.evaluators.grade_rewrite_generate import 
 from core_ai_examples.components.nodes.enhancers.generate_answer_ainvoke import (
     GenerateAnswerAsyncInvoke,
 )
+from core_ai_examples.components.nodes.enhancers.report_missing_evidence import (
+    ReportMissingEvidence,
+)
 from core_ai_examples.components.nodes.enhancers.retrieve_context_ai_search import (
     RetrieveContextAISearch,
     is_transient_search_error,
 )
 from core_ai_examples.components.nodes.enhancers.rewrite_question_ainvoke import (
     RewriteQuestionAsyncInvoke,
-)
-from core_ai_examples.components.nodes.native.report_missing_evidence import (
-    report_missing_evidence,
 )
 from core_ai_examples.components.retrievers.ai_search_multivector_retriever.ai_search_multivector_retriever import (
     AISearchMultiVectorRetriever,
@@ -41,7 +41,7 @@ from core_ai_examples.services.llm.llm_services import LLMServices
 from core_ai_examples.utils.config_loader import load_node_registry
 from frankstate.entity.edge import ConditionalEdge, SimpleEdge
 from frankstate.entity.graph_layout import GraphLayout
-from frankstate.entity.node import NativeNode, SimpleNode
+from frankstate.entity.node import SimpleNode
 
 
 class AISearchAdaptiveRAGLayout(GraphLayout):
@@ -106,9 +106,9 @@ class AISearchAdaptiveRAGLayout(GraphLayout):
         }
 
     def layout(self) -> None:
-        self.NO_EVIDENCE_NODE = NativeNode(
+        self.NO_EVIDENCE_NODE = SimpleNode(
+            ReportMissingEvidence(),
             self.CONFIG_NODES["NO_EVIDENCE_NODE"]["name"],
-            report_missing_evidence,
             metadata=self.CONFIG_NODES["NO_EVIDENCE_NODE"]["metadata"],
         )
         self.GENERATION_NODE = SimpleNode(

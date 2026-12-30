@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
     [
         "tool_node_simple_oak",
         "conditional_routing_oak_router",
+        "parallel_join_pokemon_profile",
+        "dynamic_send_team_scout",
         "interrupt_oak_human_loop",
         "multimodal_local_rag",
         "retry_policy_ai_search_rag",

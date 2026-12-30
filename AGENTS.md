@@ -76,6 +76,11 @@ make release-prepare VERSION=x # what semantic-release calls; never by hand
 
 ## Example and notebook design
 
+- Prefer `StateEnhancer` with `SimpleNode` for application state updates,
+  `StateEvaluator` for routing and `StateCommander` for combined updates and
+  routing. Keep independent calculations pure. Use `NativeNode` for compiled
+  subgraphs or integrations that need the original action.
+
 - Register every example node in `config_nodes.yaml` with `id`, `name`, `type`
   and `metadata`. For `type: native`, set `metadata.action_kind` to `callable`,
   `runnable` or `subgraph`; identify compiled children by `metadata.layout`.

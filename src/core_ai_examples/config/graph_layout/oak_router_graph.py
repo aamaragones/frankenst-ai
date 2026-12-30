@@ -8,8 +8,8 @@ from langgraph.graph import END, START, StateGraph
 from core_ai_examples.components.edges.evaluators.route_trainer_question import (
     RouteTrainerQuestion,
 )
-from core_ai_examples.components.nodes.native.offer_trainer_help import (
-    offer_trainer_help,
+from core_ai_examples.components.nodes.enhancers.offer_trainer_help import (
+    OfferTrainerHelp,
 )
 from core_ai_examples.config.graph_layout.pokedex_lookup_graph import (
     PokedexLookupLayout,
@@ -27,7 +27,7 @@ from core_ai_examples.utils.config_loader import load_node_registry
 from frankstate import WorkflowBuilder
 from frankstate.entity.edge import ConditionalEdge, SimpleEdge
 from frankstate.entity.graph_layout import GraphLayout
-from frankstate.entity.node import NativeNode
+from frankstate.entity.node import NativeNode, SimpleNode
 
 
 class OakRouterLayout(GraphLayout):
@@ -62,8 +62,8 @@ class OakRouterLayout(GraphLayout):
             evolution["name"], self.EVOLUTION, metadata=evolution["metadata"]
         )
         self.moves = NativeNode(moves["name"], self.MOVES, metadata=moves["metadata"])
-        self.help = NativeNode(
-            help_node["name"], offer_trainer_help, metadata=help_node["metadata"]
+        self.help = SimpleNode(
+            OfferTrainerHelp(), help_node["name"], metadata=help_node["metadata"]
         )
         self.entry = ConditionalEdge(
             source=START,
