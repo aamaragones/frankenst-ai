@@ -8,6 +8,8 @@
 
 nodes:
 
+  ##################### POKEDEX NODES ####################
+
   - id: POKEDEX_NORMALIZE
     name: normalize
     type: enhancer
@@ -32,6 +34,8 @@ nodes:
     metadata:
       description: Project the next evolutions.
 
+  ##################### POKEMON PROFILE NODES ############
+
   - id: PROFILE_TYPES
     name: types
     type: enhancer
@@ -50,6 +54,8 @@ nodes:
     metadata:
       description: Combine both profile branches.
 
+  ##################### TEAM SCOUT NODES #################
+
   - id: TEAM_INSPECT
     name: inspect
     type: enhancer
@@ -61,6 +67,8 @@ nodes:
     type: enhancer
     metadata:
       description: Order inspections by slot.
+
+  ##################### GYM TEAM PLANNER NODES ###########
 
   - id: GYM_SCORE
     name: score
@@ -74,7 +82,22 @@ nodes:
     metadata:
       description: Rank eligible slots and publish the team.
 
-  ##################### OAKLANG NODES ####################
+  ##################### LEAGUE REVIEW NODES ##############
+
+  - id: LEAGUE_PLANNER
+    name: planner
+    type: native
+    metadata:
+      action_kind: subgraph
+      layout: gym_team_planner
+
+  - id: LEAGUE_PUBLISH
+    name: publish
+    type: enhancer
+    metadata:
+      description: Publish the selected species in ranking order.
+
+  ##################### OAK ROUTER NODES #################
 
   - id: OAK_ROUTER_EVOLUTION
     name: EvolutionLookup
@@ -95,6 +118,8 @@ nodes:
     type: enhancer
     metadata:
       description: Suggest supported trainer questions.
+
+  ##################### OAKLANG NODES ####################
 
   - id: OAKLANG_NODE
     name: OakLangAgent

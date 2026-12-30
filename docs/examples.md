@@ -126,6 +126,7 @@ print((await model.ainvoke("Name one evolution of Eevee.")).content)
 | [`pokemon_profile`](../research/demo_parallel_join_pokemon_profile.ipynb) | Combines a Pokémon’s types and evolution options into one profile. | `PokemonProfileLayout` | Join parallel branches of unequal length with one `SimpleEdge` | Local data only |
 | [`team_scout`](../research/demo_dynamic_send_team_scout.ipynb) | Inspects each team slot and flags unknown species without losing duplicates. | `TeamScoutLayout` | Dispatch with `Send`, collect with a reducer and limit `max_concurrency` | Local data only |
 | [`gym_team_planner`](../research/demo_map_reduce_gym_team_planner.ipynb) | Picks up to three known Pokémon for a Water, Grass or Fire gym. | `GymTeamPlannerLayout` | Collect parallel scores with `Annotated` and rank them once in `SelectTeam` | Local data only |
+| [`league_review`](../research/demo_subgraphs_league_review.ipynb) | Publishes the selected species in rank order, keeping scores private to the planner. | `LeagueReviewLayout` | Register the compiled planner with `NativeNode`, inspect nested stream namespaces and project the public output | Local data only |
 | [`simple_oak`](../research/demo_tool_node_simple_oak.ipynb) | Oak uses tools to answer questions about evolutions and moves. | `SimpleOakLayout` | Follow a tool call through `ToolNode` and back to the agent | `model` |
 | [`oak_human_loop`](../research/demo_interrupt_oak_human_loop.ipynb) | Oak asks for approval before running a sensitive tool. | `OakHumanLoopLayout` | Pause with `interrupt` and resume with approval or feedback | `low_model`, a checkpointer at `compile()` |
 | [`local_vectorstore_rag`](../research/demo_multimodal_local_rag.ipynb) | Answers questions using text passages and original images from local PDFs. | `LocalVectorStoreAdaptiveRAGLayout` | Grade retrieved evidence and rewrite the query once if needed | Vision `model`, `embeddings` |
@@ -220,6 +221,7 @@ directly. Re-running the notebook refreshes the same file. Browse
 [Pokémon profile](../artifacts/layouts/pokemon_profile.md),
 [team scout](../artifacts/layouts/team_scout.md),
 [gym team planner](../artifacts/layouts/gym_team_planner.md),
+[league review](../artifacts/layouts/league_review.md),
 [human review](../artifacts/layouts/oak_human_loop.md),
 [local RAG](../artifacts/layouts/local_vectorstore_rag.md) or
 [Azure AI Search](../artifacts/layouts/ai_search_rag.md), or call
