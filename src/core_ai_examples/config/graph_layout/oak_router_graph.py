@@ -1,15 +1,22 @@
-"""Choose one local Pokédex subgraph or offer help at START."""
+"""Route to a local or served Pokédex lookup, moves or help at START."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from langchain_core.runnables import Runnable
 from langgraph.graph import END, START, StateGraph
+from openai import AsyncOpenAI
 
 from core_ai_examples.components.edges.evaluators.route_trainer_question import (
     RouteTrainerQuestion,
 )
 from core_ai_examples.components.nodes.enhancers.offer_trainer_help import (
     OfferTrainerHelp,
+)
+from core_ai_examples.components.nodes.enhancers.request_evolution import (
+    RequestEvolution,
 )
 from core_ai_examples.config.graph_layout.pokedex_lookup_graph import (
     PokedexLookupLayout,
@@ -29,6 +36,18 @@ from frankstate.entity.edge import ConditionalEdge, SimpleEdge
 from frankstate.entity.graph_layout import GraphLayout
 from frankstate.entity.node import NativeNode, SimpleNode
 
+_client = ContextVar[AsyncOpenAI | None]("oak_responses_client", default=None)
+
+
+@contextmanager
+def served_evolution(client: AsyncOpenAI) -> Iterator[None]:
+    """Bind the caller-owned client during layout assembly in this task."""
+    token = _client.set(client)
+    try:
+        yield
+    finally:
+        _client.reset(token)
+
 
 class OakRouterLayout(GraphLayout):
     """Route a trainer question to one compiled lookup or a help response."""
@@ -36,9 +55,11 @@ class OakRouterLayout(GraphLayout):
     EVOLUTION: Runnable[PokedexInput, PokedexOutput]
     MOVES: Runnable[PokedexInput, MovesOutput]
     CONFIG_NODES: dict[str, dict[str, Any]]
+    CLIENT: AsyncOpenAI | None
 
     def build_runtime(self) -> dict[str, Any]:
         return {
+            "CLIENT": _client.get(),
             "CONFIG_NODES": load_node_registry(get_settings().config_nodes_file_path),
             "EVOLUTION": WorkflowBuilder(
                 layout=PokedexLookupLayout,
@@ -58,9 +79,20 @@ class OakRouterLayout(GraphLayout):
         evolution = self.CONFIG_NODES["OAK_ROUTER_EVOLUTION"]
         moves = self.CONFIG_NODES["OAK_ROUTER_MOVES"]
         help_node = self.CONFIG_NODES["OAK_ROUTER_HELP"]
-        self.evolution = NativeNode(
-            evolution["name"], self.EVOLUTION, metadata=evolution["metadata"]
-        )
+        self.evolution: NativeNode | SimpleNode
+        if self.CLIENT is None:
+            self.evolution = NativeNode(
+                evolution["name"], self.EVOLUTION, metadata=evolution["metadata"]
+            )
+        else:
+            remote = self.CONFIG_NODES["OAK_ROUTER_RESPONSES"]
+            self.evolution = SimpleNode(
+                RequestEvolution(
+                    client=self.CLIENT, target=get_settings().responses.target
+                ),
+                remote["name"],
+                metadata=remote["metadata"],
+            )
         self.moves = NativeNode(moves["name"], self.MOVES, metadata=moves["metadata"])
         self.help = SimpleNode(
             OfferTrainerHelp(), help_node["name"], metadata=help_node["metadata"]

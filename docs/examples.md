@@ -32,9 +32,9 @@ For the providers alone, run `uv sync --frozen --no-default-groups --group examp
 
 | Group | Adds | Combines with |
 | --- | --- | --- |
-| `examples` | LangChain 1.7.1+, LangGraph 1.3.6+, Ollama, local RAG and the notebook kernel | base for all profiles |
+| `examples` | LangChain 1.7.1+, LangGraph 1.3.6+, Ollama, local RAG, OpenAI Responses, HTTPX, Starlette and the notebook kernel | base for all profiles |
 | `azure` | Foundry, AI Search, Key Vault, Blob Storage, tracing and Functions | `examples` |
-| `databricks` | `databricks-langchain>=0.23,<1` and Unity Catalog | `examples` |
+| `databricks` | `databricks-langchain>=0.23,<1`, Databricks OpenAI, MLflow and Unity Catalog | `examples` |
 | `mcp` | `langchain[mcp]>=1.7.1,<2` (`MCPAdapter`) and `fastmcp>=4.2.12,<5` | `examples` |
 
 Choose at most one optional group per environment. Databricks and FastMCP
@@ -102,6 +102,19 @@ print((await model.ainvoke("Name one evolution of Eevee.")).content)
 
 ### Databricks Model Serving
 
+The [bilingual Pokédex](../research/demo_responses_bilingual_pokedex.ipynb)
+exercises `ResponsesAgent.predict` offline. Send one user message with a species
+and `extra_body={"custom_inputs": {"language": "es"}}`. `language` is required
+and accepts `en` or `es`. `POKEDEX_TARGET` selects the logical endpoint name.
+The installed Databricks client sends `custom_inputs` alongside `model` and `input`
+to `/serving-endpoints/responses`. The lesson intercepts HTTP before network I/O.
+Live serving and streaming remain unverified.
+
+The [Oak Router lesson](../research/demo_conditional_routing_oak_router.ipynb)
+uses a separate ASGI test endpoint at `/v1/responses` in the local profile.
+It accepts a single species without startup parameters. Help and moves stay
+local; errors from the served evolution branch propagate to the caller.
+
 Use `.venv-databricks` (Python 3.12 for `databricks-connect` 17.0.x) and
 the Databricks SDK authentication chain.
 
@@ -127,6 +140,7 @@ print((await model.ainvoke("Name one evolution of Eevee.")).content)
 | [`team_scout`](../research/demo_dynamic_send_team_scout.ipynb) | Inspects each team slot and flags unknown species without losing duplicates. | `TeamScoutLayout` | Dispatch with `Send`, collect with a reducer and limit `max_concurrency` | Local data only |
 | [`gym_team_planner`](../research/demo_map_reduce_gym_team_planner.ipynb) | Picks up to three known Pokémon for a Water, Grass or Fire gym. | `GymTeamPlannerLayout` | Collect parallel scores with `Annotated` and rank them once in `SelectTeam` | Local data only |
 | [`league_review`](../research/demo_subgraphs_league_review.ipynb) | Publishes the selected species in rank order, keeping scores private to the planner. | `LeagueReviewLayout` | Register the compiled planner with `NativeNode`, inspect nested stream namespaces and project the public output | Local data only |
+| [`bilingual_pokedex`](../research/demo_responses_bilingual_pokedex.ipynb) | Answers evolution questions in English or Spanish. | `BilingualPokedexLayout` | Validate agent startup data and retain language across a compiled lookup | Local graph; Databricks profile for the MLflow notebook |
 | [`simple_oak`](../research/demo_tool_node_simple_oak.ipynb) | Oak uses tools to answer questions about evolutions and moves. | `SimpleOakLayout` | Follow a tool call through `ToolNode` and back to the agent | `model` |
 | [`oak_human_loop`](../research/demo_interrupt_oak_human_loop.ipynb) | Oak asks for approval before running a sensitive tool. | `OakHumanLoopLayout` | Pause with `interrupt` and resume with approval or feedback | `low_model`, a checkpointer at `compile()` |
 | [`local_vectorstore_rag`](../research/demo_multimodal_local_rag.ipynb) | Answers questions using text passages and original images from local PDFs. | `LocalVectorStoreAdaptiveRAGLayout` | Grade retrieved evidence and rewrite the query once if needed | Vision `model`, `embeddings` |
@@ -222,6 +236,7 @@ directly. Re-running the notebook refreshes the same file. Browse
 [team scout](../artifacts/layouts/team_scout.md),
 [gym team planner](../artifacts/layouts/gym_team_planner.md),
 [league review](../artifacts/layouts/league_review.md),
+[bilingual Pokédex](../artifacts/layouts/bilingual_pokedex.md),
 [human review](../artifacts/layouts/oak_human_loop.md),
 [local RAG](../artifacts/layouts/local_vectorstore_rag.md) or
 [Azure AI Search](../artifacts/layouts/ai_search_rag.md), or call

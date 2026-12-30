@@ -34,6 +34,19 @@ nodes:
     metadata:
       description: Project the next evolutions.
 
+  - id: BILINGUAL_LOOKUP
+    name: species_lookup
+    type: native
+    metadata:
+      action_kind: subgraph
+      layout: pokedex_lookup
+
+  - id: BILINGUAL_LOCALIZE
+    name: localize
+    type: enhancer
+    metadata:
+      description: Explain the lookup in the requested language.
+
   ##################### POKEMON PROFILE NODES ############
 
   - id: PROFILE_TYPES
@@ -112,6 +125,12 @@ nodes:
     metadata:
       action_kind: subgraph
       layout: pokedex_moves
+
+  - id: OAK_ROUTER_RESPONSES
+    name: EvolutionLookup
+    type: enhancer
+    metadata:
+      description: Call the served lookup through the Responses API.
 
   - id: OAK_ROUTER_HELP
     name: TrainerHelp

@@ -363,7 +363,8 @@ These minimum versions apply only to the example profiles:
 | Oak and notebooks | `requests>=2.34.2`, `langchain-ollama>=1.2.0`, `ipykernel>=7.4.0` |
 | RAG and PDF indexing | `langchain-chroma>=1.2.0`, `Pillow>=13.0.0`, `pypdf>=7.4.2`, `tenacity>=9.2.1`, `unstructured[pdf]>=0.27.40` |
 | Azure clients and tracing | `azure-keyvault-secrets>=4.12.0`, `azure-identity>=1.27.1`, `azure-storage-blob>=12.31.1`, `langchain-azure-ai[opentelemetry]>=1.4.3`, `azure-monitor-opentelemetry>=1.8.13` |
-| Databricks | `databricks-langchain>=0.23,<1` |
+| Responses examples | `openai>=3.23,<4`, `httpx>=0.28.1,<1`, `starlette>=1.7,<2` |
+| Databricks | `databricks-langchain>=0.23,<1`, `databricks-openai>=0.17.1,<1`, `mlflow>=3.16.1,<4` |
 | MCP | `langchain[mcp]>=1.7.1,<2`, `fastmcp>=4.2.12,<5` |
 
 The examples use `azure-search-documents>=12.1,<13`. The SDK accepts the index

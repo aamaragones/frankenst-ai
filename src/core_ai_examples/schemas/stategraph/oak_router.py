@@ -15,3 +15,4 @@ class OakRouterState(TrainerRequest, total=False):
     evolutions: list[str]
     moves: list[str]
     guidance: str
+    answer: str

@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
     [
         "tool_node_simple_oak",
         "conditional_routing_oak_router",
+        "responses_bilingual_pokedex",
         "parallel_join_pokemon_profile",
         "dynamic_send_team_scout",
         "map_reduce_gym_team_planner",
@@ -33,6 +34,8 @@ def test_offline_lesson(
 ) -> None:
     if lesson.startswith("retry_policy"):
         pytest.importorskip("azure.search.documents", reason="needs the azure group")
+    if lesson.startswith("responses_bilingual"):
+        pytest.importorskip("databricks_openai", reason="needs the databricks group")
     monkeypatch.setattr(common, "get_default_artifacts_directory", lambda: tmp_path)
     monkeypatch.setattr(sys, "path", sys.path.copy())
     path = ROOT / "research" / f"demo_{lesson}.ipynb"

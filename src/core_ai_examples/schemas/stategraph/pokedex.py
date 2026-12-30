@@ -2,6 +2,7 @@
 
 from typing import TypedDict
 
+from core_ai_examples.schemas.custom_input.pokedex import Language
 from core_ai_examples.utils.pokedex import Species
 
 
@@ -33,3 +34,15 @@ class MovesOutput(TypedDict):
 
 class MovesState(SpeciesLookup, MovesOutput):
     """Move lookup with the same species channels."""
+
+
+class BilingualInput(PokedexInput):
+    language: Language
+
+
+class Answer(TypedDict):
+    answer: str
+
+
+class BilingualState(BilingualInput, PokedexOutput, Answer):
+    """Keep language available while the lookup runs."""

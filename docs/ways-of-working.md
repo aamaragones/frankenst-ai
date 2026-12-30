@@ -94,6 +94,7 @@ Choose a schema by the boundary where data is consumed:
 | `basetools/` | Tool arguments exposed through `args_schema` |
 | `interrupt/` | Pause requests and resume decisions |
 | `structured_output/` | Model response schemas |
+| `custom_input/` | Served agent startup parameters outside the conversation, such as `PokedexCustomInput.language` |
 
 For example, `GymRequest` describes the whole roster, `Matchup` carries one
 slot and its gym, and `Score` describes one row of the shared `scores` channel.
