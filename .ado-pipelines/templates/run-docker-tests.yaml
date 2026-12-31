@@ -4,7 +4,7 @@ parameters:
     displayName: Requested agent capability
   - name: docker_image
     type: string
-    default: 'python:3.12-slim'
+    default: 'python:3.13-slim'
     displayName: Docker image used when no test Dockerfile is provided
   - name: test_dockerfile
     type: string

@@ -3,10 +3,13 @@
 import inspect
 import logging
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from typing import Any
 
-from frankstate.entity.edge import ConditionalEdge, SimpleEdge
-from frankstate.entity.node import CommandNode, SimpleNode, ToolGraphNode
+from typing_extensions import Format, get_annotations
+
+from frankstate.entity.edge import ConditionalEdge, SequenceEdge, SimpleEdge
+from frankstate.entity.node import BaseNode
 from frankstate.entity.runnable_builder import RunnableBuilder
 
 
@@ -39,19 +42,37 @@ class GraphLayout(ABC):
         """Declare runnable builders, nodes and edges on the layout instance."""
 
     def _get_declared_runtime_keys(self) -> set[str]:
-        """Return annotated attribute names declared by the concrete layout."""
-        return set(inspect.get_annotations(self.__class__))
+        """Collect dependency names declared by the layout hierarchy."""
+        keys = {
+            name
+            for cls in type(self).__mro__
+            if cls is not GraphLayout and issubclass(cls, GraphLayout)
+            for name in get_annotations(cls, format=Format.STRING)
+        }
+        for name in sorted(keys):
+            member = inspect.getattr_static(type(self), name, None)
+            if (
+                name in {"runtime", "logger", "_layout_built", "_runtime_built"}
+                or name in vars(GraphLayout)
+                or callable(member)
+                or isinstance(member, (classmethod, staticmethod))
+                or inspect.isdatadescriptor(member)
+            ):
+                raise ValueError(f"{type(self).__name__}.{name} is reserved")
+        return keys
 
     def _build_runtime(self) -> None:
         """Build and project runtime attributes once per layout instance."""
         if not self._runtime_built:
+            declared_keys = self._get_declared_runtime_keys()
             runtime = self.build_runtime()
             if not isinstance(runtime, dict):
                 raise TypeError(
                     f"{self.__class__.__name__}.build_runtime() must return dict[str, Any], got {type(runtime)}"
                 )
 
-            declared_keys = self._get_declared_runtime_keys()
+            if not all(isinstance(key, str) for key in runtime):
+                raise TypeError("Runtime keys must be strings")
             runtime_keys = set(runtime.keys())
             missing_annotations = sorted(runtime_keys - declared_keys)
             if missing_annotations:
@@ -65,41 +86,77 @@ class GraphLayout(ABC):
                     f"{self.__class__.__name__}.build_runtime() must populate all annotated runtime keys: {missing_runtime_keys}"
                 )
 
+            for key, value in runtime.items():
+                if isinstance(
+                    value, (BaseNode, SimpleEdge, ConditionalEdge, SequenceEdge)
+                ):
+                    raise TypeError(
+                        f"{type(self).__name__}.{key} must be declared in layout()"
+                    )
+
             self.runtime = runtime
             for key, value in runtime.items():
                 setattr(self, key, value)
 
             self._runtime_built = True
 
+    @staticmethod
+    def _declarations(value: object) -> dict[int, object]:
+        """Keep direct declarations alive while comparing their identities."""
+        items = value if isinstance(value, (list, tuple)) else (value,)
+        return {
+            id(item): item
+            for item in items
+            if isinstance(item, (BaseNode, SimpleEdge, ConditionalEdge, SequenceEdge))
+        }
+
     def _build_layout(self) -> None:
         """Declare layout objects once per layout instance."""
         self._build_runtime()
 
         if not self._layout_built:
+            dependencies = {
+                name: (value, self._declarations(value))
+                for name, value in (self.runtime or {}).items()
+            }
             result = self.layout()
             if result is not None:
                 raise TypeError(
                     f"{self.__class__.__name__}.layout() must not return a value"
                 )
 
+            for name, (original, existing) in dependencies.items():
+                current = vars(self).get(name)
+                declarations = self._declarations(current)
+                if declarations and (
+                    current is not original or declarations.keys() - existing.keys()
+                ):
+                    raise ValueError(f"layout() overwrote runtime dependency {name!r}")
             self._layout_built = True
 
-    def _filter_attributes(self, expected_type: type | tuple[type, ...]) -> list[Any]:
-        """Return instance attributes matching the requested runtime types."""
+    def _filter_attributes(self, *expected_types: type) -> list[Any]:
+        """Discover direct declarations and one level of lists or tuples."""
         self._build_layout()
-        return [
-            attr_value
-            for attr_value in self.__dict__.values()
-            if isinstance(attr_value, expected_type)
-        ]
+        runtime = self.runtime or {}
+        result: list[Any] = []
+        for name, value in vars(self).items():
+            if name == "runtime" or name in runtime:
+                continue
+            if isinstance(value, expected_types):
+                result.append(value)
+            elif isinstance(value, (list, tuple)):
+                result.extend(
+                    item for item in value if isinstance(item, expected_types)
+                )
+        return result
 
-    def get_nodes(self) -> list[SimpleNode | CommandNode | ToolGraphNode]:
+    def get_nodes(self) -> list[BaseNode]:
         """Return concrete nodes preserving the layout declaration order."""
-        return self._filter_attributes((SimpleNode, CommandNode, ToolGraphNode))
+        return self._filter_attributes(BaseNode)
 
-    def get_edges(self) -> list[SimpleEdge | ConditionalEdge]:
+    def get_edges(self) -> Sequence[SimpleEdge | ConditionalEdge | SequenceEdge]:
         """Return concrete edges for the current layout instance."""
-        return self._filter_attributes((SimpleEdge, ConditionalEdge))
+        return self._filter_attributes(SimpleEdge, ConditionalEdge, SequenceEdge)
 
     def get_runnable_builders(self) -> list[RunnableBuilder]:
         """Return runnable builders exposed by the layout.
@@ -107,7 +164,8 @@ class GraphLayout(ABC):
         Builders are returned in the same declaration order in which the layout
         projected them onto the instance during `build_runtime()`.
         """
-        return self._filter_attributes(RunnableBuilder)
+        self._build_layout()
+        return [v for v in vars(self).values() if isinstance(v, RunnableBuilder)]
 
     def get_runnable_builder(self, attribute_name: str) -> RunnableBuilder:
         """Return a named runnable builder exposed by the layout.

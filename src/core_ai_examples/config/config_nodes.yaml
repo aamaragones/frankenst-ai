@@ -1,12 +1,142 @@
 # Node registry read by graph layouts through `core_ai_examples.utils.config_loader.load_node_registry`.
 # - `id`:           registry key used in layouts (CONFIG_NODES["OAKLANG_NODE"]).
 # - `name`:         runtime name passed to LangGraph node constructors.
-# - `type`:         documentation of the node kind the layout builds (enhancer | tools | commander).
+# - `type`:         documentation of the node kind the layout builds (native | enhancer | tools | commander).
 # - `metadata`:     forwarded verbatim to StateGraph.add_node(metadata=...). `tools` and
 #                   `sensitive_tools` list tool names; a name no tool carries fails build_runtime.
 # - `destinations`: literal destination node names read by StateCommander subclasses.
 
 nodes:
+
+  ##################### POKEDEX NODES ####################
+
+  - id: POKEDEX_NORMALIZE
+    name: normalize
+    type: enhancer
+    metadata:
+      description: Normalize the species name for lookup.
+
+  - id: POKEDEX_LOOKUP
+    name: lookup
+    type: enhancer
+    metadata:
+      description: Find the species in the local Pokédex.
+
+  - id: POKEDEX_MOVES
+    name: list_moves
+    type: enhancer
+    metadata:
+      description: List recorded moves.
+
+  - id: POKEDEX_FORMAT
+    name: format
+    type: enhancer
+    metadata:
+      description: Project the next evolutions.
+
+  - id: BILINGUAL_LOOKUP
+    name: species_lookup
+    type: native
+    metadata:
+      action_kind: subgraph
+      layout: pokedex_lookup
+
+  - id: BILINGUAL_LOCALIZE
+    name: localize
+    type: enhancer
+    metadata:
+      description: Explain the lookup in the requested language.
+
+  ##################### POKEMON PROFILE NODES ############
+
+  - id: PROFILE_TYPES
+    name: types
+    type: enhancer
+    metadata:
+      description: List the species types.
+
+  - id: PROFILE_EVOLUTION
+    name: evolution
+    type: enhancer
+    metadata:
+      description: Describe the next evolution stage.
+
+  - id: PROFILE_ASSEMBLE
+    name: assemble
+    type: enhancer
+    metadata:
+      description: Combine both profile branches.
+
+  ##################### TEAM SCOUT NODES #################
+
+  - id: TEAM_INSPECT
+    name: inspect
+    type: enhancer
+    metadata:
+      description: Inspect a roster slot.
+
+  - id: TEAM_REPORT
+    name: report
+    type: enhancer
+    metadata:
+      description: Order inspections by slot.
+
+  ##################### GYM TEAM PLANNER NODES ###########
+
+  - id: GYM_SCORE
+    name: score
+    type: enhancer
+    metadata:
+      description: Score a candidate against the gym type.
+
+  - id: GYM_SELECT
+    name: select
+    type: enhancer
+    metadata:
+      description: Rank eligible slots and publish the team.
+
+  ##################### LEAGUE REVIEW NODES ##############
+
+  - id: LEAGUE_PLANNER
+    name: planner
+    type: native
+    metadata:
+      action_kind: subgraph
+      layout: gym_team_planner
+
+  - id: LEAGUE_PUBLISH
+    name: publish
+    type: enhancer
+    metadata:
+      description: Publish the selected species in ranking order.
+
+  ##################### OAK ROUTER NODES #################
+
+  - id: OAK_ROUTER_EVOLUTION
+    name: EvolutionLookup
+    type: native
+    metadata:
+      action_kind: subgraph
+      layout: pokedex_lookup
+
+  - id: OAK_ROUTER_MOVES
+    name: MoveLookup
+    type: native
+    metadata:
+      action_kind: subgraph
+      layout: pokedex_moves
+
+  - id: OAK_ROUTER_RESPONSES
+    name: EvolutionLookup
+    type: enhancer
+    metadata:
+      description: Call the served lookup through the Responses API.
+
+  - id: OAK_ROUTER_HELP
+    name: TrainerHelp
+    type: enhancer
+    metadata:
+      description: Suggest supported trainer questions.
 
   ##################### OAKLANG NODES ####################
 
@@ -41,6 +171,12 @@ nodes:
       tools: OakTools
 
   ##################### RAG NODES ########################
+
+  - id: NO_EVIDENCE_NODE
+    name: NoEvidence
+    type: enhancer
+    metadata:
+      description: Finish retrieval without evidence.
 
   - id: GENERATION_NODE
     name: GenerationNode

@@ -1,11 +1,10 @@
-from typing import Any, cast
-
-from langchain_core.messages import AIMessage, AnyMessage
-from pydantic import BaseModel
+import asyncio
+from typing import Any
 
 from core_ai_examples.components.retrievers.ai_search_multivector_retriever.ai_search_multivector_retriever import (
     AISearchMultiVectorRetriever,
 )
+from core_ai_examples.schemas.stategraph.ragstategraph import RAGState
 from frankstate.entity.statehandler import StateEnhancer
 
 
@@ -27,17 +26,14 @@ class RetrieveContextAISearch(StateEnhancer):
 
     retriever: AISearchMultiVectorRetriever
 
-    async def enhance(
-        self, state: list[AnyMessage] | dict[str, Any] | BaseModel
-    ) -> dict[str, Any]:
-        state = cast(dict[str, Any], state)
-
+    async def enhance(self, state: RAGState) -> dict[str, Any]:
         if state.get("iterations", 0) > 0:
             question = state["question"]
         else:
-            last_message = cast(AIMessage, state["messages"][-1])
-            question = last_message.text
+            question = state["messages"][-1].text
 
-        retrieved_docs_context = self.retriever.get_context(question)
+        retrieved_docs_context = await asyncio.to_thread(
+            self.retriever.get_context, question
+        )
 
         return {"context": retrieved_docs_context, "question": question}

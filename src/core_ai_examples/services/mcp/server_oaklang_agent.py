@@ -1,19 +1,22 @@
 """FastMCP server exposing the reference graphs as tools; runs in the `mcp` env."""
 
+import asyncio
 import logging
 from collections.abc import Mapping
 from uuid import uuid4
 
 from fastmcp import FastMCP
 from fastmcp.server.dependencies import get_http_headers
+from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import StateGraph
 
-from core_ai_examples.config.graph_layout.local_vectorstore_adaptive_rag_config_graph import (
-    LocalVectorStoreAdaptiveRAGConfigGraph,
+from core_ai_examples.config.graph_layout.local_vectorstore_adaptive_rag_graph import (
+    LocalVectorStoreAdaptiveRAGLayout,
 )
-from core_ai_examples.config.graph_layout.oak_human_loop_config_graph import (
-    OakHumanLoopConfigGraph,
+from core_ai_examples.config.graph_layout.oak_human_loop_graph import (
+    OakHumanLoopLayout,
 )
 from core_ai_examples.schemas.stategraph.ragstategraph import RAGState
 from core_ai_examples.schemas.stategraph.stategraph import SharedState
@@ -33,23 +36,27 @@ async def run_oaklang_agent(input: str, headers: Mapping[str, str]) -> str:
     if headers.get("x-custom-header") != "admin":
         return "Unauthorized: Invalid permission to access OakLangAgent."
 
-    graph = WorkflowBuilder(
-        config=OakHumanLoopConfigGraph, state_schema=SharedState
-    ).compile(checkpointer=InMemorySaver())
-    config: RunnableConfig = {"configurable": {"thread_id": str(uuid4())}}
-    response = await graph.ainvoke(
-        {"messages": [{"role": "human", "content": input}]}, config
+    builder = await asyncio.to_thread(
+        WorkflowBuilder,
+        layout=OakHumanLoopLayout,
+        workflow=StateGraph(state_schema=SharedState),
     )
+    graph = builder.compile(checkpointer=InMemorySaver())
+    config: RunnableConfig = {"configurable": {"thread_id": str(uuid4())}}
+    response = await graph.ainvoke({"messages": [HumanMessage(content=input)]}, config)
     if interrupts := response.get("__interrupt__"):
         return str(interrupts[0].value["question"])
     return str(response["messages"][-1].content)
 
 
 async def run_adaptive_rag(input: str) -> str:
-    graph = WorkflowBuilder(
-        config=LocalVectorStoreAdaptiveRAGConfigGraph, state_schema=RAGState
-    ).compile()
-    response = await graph.ainvoke({"messages": [{"role": "human", "content": input}]})
+    builder = await asyncio.to_thread(
+        WorkflowBuilder,
+        layout=LocalVectorStoreAdaptiveRAGLayout,
+        workflow=StateGraph(state_schema=RAGState, input_schema=SharedState),
+    )
+    graph = builder.compile()
+    response = await graph.ainvoke({"messages": [HumanMessage(content=input)]})
     return str(response["messages"][-1].content)
 
 

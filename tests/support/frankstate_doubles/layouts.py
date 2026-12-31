@@ -1,6 +1,6 @@
 from typing import Any
 
-from langgraph.graph import END, START, MessagesState
+from langgraph.graph import END, START
 from langgraph.prebuilt import ToolNode
 
 from frankstate.entity.edge import ConditionalEdge, SimpleEdge
@@ -19,12 +19,6 @@ from tests.support.frankstate_doubles.stub import (
     ToolSummaryEnhancer,
     uppercase_text,
 )
-
-
-class FrankTestState(MessagesState):
-    route: str
-    decision: str
-    tool_text: str
 
 
 class LinearAsyncLayout(GraphLayout):
@@ -50,8 +44,8 @@ class LinearAsyncLayout(GraphLayout):
             name="linear_node",
             metadata={"tags": ["linear"]},
         )
-        self.START_EDGE = SimpleEdge(node_source=START, node_path=self.LINEAR_NODE.name)
-        self.END_EDGE = SimpleEdge(node_source=self.LINEAR_NODE.name, node_path=END)
+        self.START_EDGE = SimpleEdge(start_key=START, end_key=self.LINEAR_NODE.name)
+        self.END_EDGE = SimpleEdge(start_key=self.LINEAR_NODE.name, end_key=END)
 
 
 class ConditionalAsyncLayout(GraphLayout):
@@ -82,17 +76,17 @@ class ConditionalAsyncLayout(GraphLayout):
             metadata={"tags": ["reject"]},
         )
 
-        self.START_EDGE = SimpleEdge(node_source=START, node_path=self.ROUTER_NODE.name)
+        self.START_EDGE = SimpleEdge(start_key=START, end_key=self.ROUTER_NODE.name)
         self.ROUTE_EDGE = ConditionalEdge(
-            node_source=self.ROUTER_NODE.name,
-            map_dict={
+            source=self.ROUTER_NODE.name,
+            path_map={
                 "accept": self.ACCEPT_NODE.name,
                 "reject": self.REJECT_NODE.name,
             },
             evaluator=FieldRouteEvaluator(),
         )
-        self.ACCEPT_EDGE = SimpleEdge(node_source=self.ACCEPT_NODE.name, node_path=END)
-        self.REJECT_EDGE = SimpleEdge(node_source=self.REJECT_NODE.name, node_path=END)
+        self.ACCEPT_EDGE = SimpleEdge(start_key=self.ACCEPT_NODE.name, end_key=END)
+        self.REJECT_EDGE = SimpleEdge(start_key=self.REJECT_NODE.name, end_key=END)
 
 
 class ConditionalAsyncEvaluatorLayout(GraphLayout):
@@ -123,17 +117,17 @@ class ConditionalAsyncEvaluatorLayout(GraphLayout):
             metadata={"tags": ["reject"]},
         )
 
-        self.START_EDGE = SimpleEdge(node_source=START, node_path=self.ROUTER_NODE.name)
+        self.START_EDGE = SimpleEdge(start_key=START, end_key=self.ROUTER_NODE.name)
         self.ROUTE_EDGE = ConditionalEdge(
-            node_source=self.ROUTER_NODE.name,
-            map_dict={
+            source=self.ROUTER_NODE.name,
+            path_map={
                 "accept": self.ACCEPT_NODE.name,
                 "reject": self.REJECT_NODE.name,
             },
             evaluator=AsyncFieldRouteEvaluator(),
         )
-        self.ACCEPT_EDGE = SimpleEdge(node_source=self.ACCEPT_NODE.name, node_path=END)
-        self.REJECT_EDGE = SimpleEdge(node_source=self.REJECT_NODE.name, node_path=END)
+        self.ACCEPT_EDGE = SimpleEdge(start_key=self.ACCEPT_NODE.name, end_key=END)
+        self.REJECT_EDGE = SimpleEdge(start_key=self.REJECT_NODE.name, end_key=END)
 
 
 class CommandAsyncLayout(GraphLayout):
@@ -169,11 +163,9 @@ class CommandAsyncLayout(GraphLayout):
             metadata={"tags": ["reject"]},
         )
 
-        self.START_EDGE = SimpleEdge(
-            node_source=START, node_path=self.COMMAND_NODE.name
-        )
-        self.ACCEPT_EDGE = SimpleEdge(node_source=self.ACCEPT_NODE.name, node_path=END)
-        self.REJECT_EDGE = SimpleEdge(node_source=self.REJECT_NODE.name, node_path=END)
+        self.START_EDGE = SimpleEdge(start_key=START, end_key=self.COMMAND_NODE.name)
+        self.ACCEPT_EDGE = SimpleEdge(start_key=self.ACCEPT_NODE.name, end_key=END)
+        self.REJECT_EDGE = SimpleEdge(start_key=self.REJECT_NODE.name, end_key=END)
 
 
 class LinearSyncLayout(GraphLayout):
@@ -201,8 +193,8 @@ class LinearSyncLayout(GraphLayout):
             name="linear_sync_node",
             metadata={"tags": ["linear-sync"]},
         )
-        self.START_EDGE = SimpleEdge(node_source=START, node_path=self.LINEAR_NODE.name)
-        self.END_EDGE = SimpleEdge(node_source=self.LINEAR_NODE.name, node_path=END)
+        self.START_EDGE = SimpleEdge(start_key=START, end_key=self.LINEAR_NODE.name)
+        self.END_EDGE = SimpleEdge(start_key=self.LINEAR_NODE.name, end_key=END)
 
 
 class ToolLoopLayout(GraphLayout):
@@ -236,16 +228,16 @@ class ToolLoopLayout(GraphLayout):
             metadata={"tags": ["summary"]},
         )
 
-        self.START_EDGE = SimpleEdge(node_source=START, node_path=self.AGENT_NODE.name)
+        self.START_EDGE = SimpleEdge(start_key=START, end_key=self.AGENT_NODE.name)
         self.ROUTE_EDGE = ConditionalEdge(
-            node_source=self.AGENT_NODE.name,
-            map_dict={
+            source=self.AGENT_NODE.name,
+            path_map={
                 "tools": self.TOOL_NODE.name,
                 "end": END,
             },
             evaluator=ToolCallEvaluator(),
         )
         self.TOOL_EDGE = SimpleEdge(
-            node_source=self.TOOL_NODE.name, node_path=self.SUMMARY_NODE.name
+            start_key=self.TOOL_NODE.name, end_key=self.SUMMARY_NODE.name
         )
-        self.END_EDGE = SimpleEdge(node_source=self.SUMMARY_NODE.name, node_path=END)
+        self.END_EDGE = SimpleEdge(start_key=self.SUMMARY_NODE.name, end_key=END)

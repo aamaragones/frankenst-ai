@@ -34,9 +34,9 @@ def test_oaklang_agent_build_prompt_loads_runtime_prompt_assets() -> None:
     messages = formatted.to_messages()
 
     assert prompt.input_variables == ["messages"]
-    assert len(messages) == 3
+    assert len(messages) == 2
     assert messages[0].type == "system"
-    assert "Professor Oak" in messages[1].content
+    assert "Professor Oak" in messages[0].content
     assert messages[-1].content == "Hi Oak"
 
 
@@ -54,7 +54,7 @@ def test_oaklang_agent_build_prompt_loads_runtime_prompt_assets_outside_repo_roo
     messages = formatted.to_messages()
 
     assert messages[0].type == "system"
-    assert "Professor Oak" in messages[1].content
+    assert "Professor Oak" in messages[0].content
     assert messages[-1].content == "Hi Oak"
 
 

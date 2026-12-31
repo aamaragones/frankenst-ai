@@ -5,7 +5,7 @@ description: Protect main and publish the frankstate distribution from merged pu
 tags: [release, semantic-release, pypi, github-actions, runbook]
 generated:
     by: OpenCode/gpt-6.3-astra
-    at: "2026-12-28T10:11:03Z"
+    at: "2026-12-30T17:12:25Z"
 ---
 
 # Release
@@ -37,7 +37,8 @@ Use a `ci:` title for the adoption PR and let its checks run before requiring th
 
 ## From merge to PyPI
 
-Every PR runs CI. `CI required` checks all five jobs including the Python matrix.
+Every PR runs CI. `CI required` checks automation, the SDK Python matrix,
+quality, the Azure and Databricks matrix, MCP and security.
 The impact summary compares the PR head to its merge base. On `main`, the release
 workflow examines pending commits since the latest reachable numeric `X.Y.Z` tag.
 It checks the package roots declared in setuptools discovery, build configuration,

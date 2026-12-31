@@ -1,10 +1,12 @@
 """EdgeManager: stores graph edges and exposes them in LangGraph format."""
 
 import logging
-from collections.abc import Hashable, Iterable
-from typing import Any, Literal
+from collections.abc import Callable, Hashable, Iterable
+from typing import Any
 
-from frankstate.entity.edge import ConditionalEdge, SimpleEdge
+from langchain_core.runnables import Runnable
+
+from frankstate.entity.edge import ConditionalEdge, SequenceEdge, SimpleEdge
 
 
 class EdgeManager:
@@ -24,27 +26,24 @@ class EdgeManager:
         self.edges: list[SimpleEdge | ConditionalEdge] = []
         self.logger.info("EdgeManager initialized")
 
-    def _normalize_edges(
-        self,
-        edges: SimpleEdge | ConditionalEdge | Iterable[SimpleEdge | ConditionalEdge],
-    ) -> list[SimpleEdge | ConditionalEdge]:
-        """Return edges as a list while supporting single-edge inputs."""
-        if isinstance(edges, SimpleEdge | ConditionalEdge):
-            return [edges]
-
-        return list(edges)
-
     def add_edges(
         self,
-        edges: SimpleEdge | ConditionalEdge | Iterable[SimpleEdge | ConditionalEdge],
+        edges: SimpleEdge
+        | ConditionalEdge
+        | SequenceEdge
+        | Iterable[SimpleEdge | ConditionalEdge | SequenceEdge],
     ) -> None:
         """Add one or more edges to the registry preserving declaration order."""
-        for edge in self._normalize_edges(edges):
-            if isinstance(edge, SimpleEdge | ConditionalEdge):
+        if isinstance(edges, SimpleEdge | ConditionalEdge | SequenceEdge):
+            edges = (edges,)
+        for edge in edges:
+            if isinstance(edge, SequenceEdge):
+                self.edges.extend(edge.expand())
+            elif isinstance(edge, SimpleEdge | ConditionalEdge):
                 self.edges.append(edge)
             else:
                 raise TypeError(
-                    f"Each edge must be a SimpleEdge or ConditionalEdge, got {type(edge)}"
+                    f"Expected SimpleEdge or ConditionalEdge or SequenceEdge, got {type(edge)}"
                 )
 
     def get_edges(
@@ -67,23 +66,35 @@ class EdgeManager:
                 f"Each edge must be a SimpleEdge or ConditionalEdge, expected {type(filter_type)}"
             )
 
-    def configs_edges(self) -> tuple[tuple[str, str], ...]:
-        """Return ordered tuples of `(node_source, node_path)` for `StateGraph.add_edge()`."""
+    def configs_edges(
+        self,
+    ) -> tuple[tuple[tuple[str | list[str], str], dict[str, Any]], ...]:
+        """Return positional endpoints and options for each add_edge call."""
         return tuple(
-            (edge.node_source, edge.node_path)
+            ((edge.start_key, edge.end_key), dict(edge.kwargs))
             for edge in self.edges
             if isinstance(edge, SimpleEdge)
         )
 
     def configs_conditional_edges(
         self,
-    ) -> tuple[tuple[str, Any, dict[Hashable, str | Literal["START", "END"]]], ...]:
+    ) -> tuple[
+        tuple[
+            tuple[
+                str,
+                Callable[..., Any] | Runnable[Any, Any],
+                dict[Hashable, str] | list[str] | None,
+            ],
+            dict[str, Any],
+        ],
+        ...,
+    ]:
         """Return ordered tuples for `StateGraph.add_conditional_edges()`.
 
-        The evaluator callable may be synchronous or asynchronous.
+        Preserve the original callable or runnable for native dispatch.
         """
         return tuple(
-            (edge.node_source, edge.evaluator.evaluate, edge.map_dict)
+            ((edge.source, edge.path, edge.path_map), dict(edge.kwargs))
             for edge in self.edges
             if isinstance(edge, ConditionalEdge)
         )

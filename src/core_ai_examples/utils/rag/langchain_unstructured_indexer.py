@@ -4,12 +4,12 @@ import os
 import uuid
 from typing import Any
 
-from langchain_classic.retrievers.multi_vector import MultiVectorRetriever
 from langchain_core.documents import Document
 from langchain_core.language_models import BaseLanguageModel
 from langchain_core.stores import BaseStore, InMemoryStore
 from langchain_core.vectorstores import VectorStore
 
+from core_ai_examples.utils.rag.parent_documents import MultiVectorRetriever
 from core_ai_examples.utils.rag.unstructured_pdf_indexer import (
     UnstructuredPDFIndexerBase,
 )
@@ -53,7 +53,7 @@ class LangChainMultiVectorDocumentIndexer(UnstructuredPDFIndexerBase):
         else:
             raise ValueError("Provide a path or azure_blob info.")
 
-    def embed_store_documents(self) -> None:
+    async def aembed_store_documents(self) -> None:
         """Store each chunk under its summary's vector so a hit returns the full parent."""
         for content_type in ["texts", "tables", "images"]:
             chunks_list = self.elements[content_type]
@@ -67,7 +67,10 @@ class LangChainMultiVectorDocumentIndexer(UnstructuredPDFIndexerBase):
                 summary_docs = [
                     Document(
                         page_content=summaries_list[i],
-                        metadata={self.id_key: chunk_ids[i]},
+                        metadata={
+                            self.id_key: chunk_ids[i],
+                            "content_type": content_type,
+                        },
                     )
                     for i in range(len(summaries_list))
                 ]
@@ -80,8 +83,8 @@ class LangChainMultiVectorDocumentIndexer(UnstructuredPDFIndexerBase):
                     )
                     for i in range(len(chunks_list))
                 ]
-                self.retriever.vectorstore.add_documents(summary_docs)
-                self.retriever.docstore.mset(
+                await self.retriever.vectorstore.aadd_documents(summary_docs)
+                await self.retriever.docstore.amset(
                     list(zip(chunk_ids, parent_docs, strict=True))
                 )
 

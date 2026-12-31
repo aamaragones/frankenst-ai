@@ -21,6 +21,17 @@ def _never_called(*_args: Any, **_kwargs: Any) -> None:
     raise AssertionError("Key Vault should not be called")
 
 
+def test_pokeapi_target(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("POKEAPI_BASE_URL", "https://example.invalid/v2")
+    assert get_settings().pokeapi.base_url == "https://example.invalid/v2"
+
+
+def test_responses_target(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert CoreSettings().responses.target == "pokedex_lookup"
+    monkeypatch.setenv("POKEDEX_TARGET", "test-agent")
+    assert CoreSettings().responses.target == "test-agent"
+
+
 def test_core_settings_resolve_default_repository_paths() -> None:
     settings = get_settings()
 

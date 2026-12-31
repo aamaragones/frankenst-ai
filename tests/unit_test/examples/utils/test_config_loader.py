@@ -25,6 +25,16 @@ def _load(
     return load_node_registry(path)
 
 
+def test_shipped_registry_describes_native_actions() -> None:
+    registry = load_node_registry(get_settings().config_nodes_file_path)
+    for node in registry.values():
+        metadata = node["metadata"]
+        if node["type"] == "native":
+            assert metadata["action_kind"] in {"callable", "runnable", "subgraph"}
+            if metadata["action_kind"] == "subgraph":
+                assert metadata["layout"]
+
+
 def test_shipped_registry_keeps_sensitive_and_simple_tools_consistent() -> None:
     registry = load_node_registry(get_settings().config_nodes_file_path)
     oak = set(registry["OAKTOOLS_NODE"]["metadata"]["tools"])

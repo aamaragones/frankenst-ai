@@ -39,7 +39,7 @@ def test_shipped_config_llms_declares_a_section_for_every_launch_key() -> None:
 
     assert config["launch"]
     for kind, provider in config["launch"].items():
-        assert provider == "ollama", f"{kind} must work in both install profiles"
+        assert provider == "ollama", f"{kind} must work in the local profile"
         assert isinstance(config[provider][kind], dict), f"{provider}.{kind} missing"
 
 
@@ -50,6 +50,9 @@ def test_shipped_config_llms_builds_as_shipped(monkeypatch: pytest.MonkeyPatch) 
     runtime = LLMServices.build_runtime(config)
 
     assert set(runtime.kinds) == set(config["launch"])
+    for model in runtime.require("model", "low_model"):
+        assert model["model"] == "qwen3.5:9b-q4_K_M"
+        assert model["temperature"] == 0
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
@@ -59,6 +62,9 @@ def test_every_declared_section_of_each_provider_builds(
     _stub_providers(monkeypatch)
     config = read_yaml(get_settings().config_llms_file_path)
     declared = config.get(provider) or {}
+    if provider == "azure_ai":
+        for section in declared.values():
+            section.setdefault("credential", "offline-test")
     config["launch"] = {kind: provider for kind in declared}
 
     runtime = LLMServices.build_runtime(config)

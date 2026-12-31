@@ -1,0 +1,85 @@
+species:
+- number: 1
+  name: Bulbasaur
+  types: [Grass, Poison]
+  evolutions: [Ivysaur]
+  moves: [Tackle, Vine Whip]
+  attack: 49
+  speed: 45
+- number: 2
+  name: Ivysaur
+  types: [Grass, Poison]
+  evolutions: [Venusaur]
+  moves: [Razor Leaf]
+  attack: 62
+  speed: 60
+- number: 3
+  name: Venusaur
+  types: [Grass, Poison]
+  evolutions: []
+  moves: [Solar Beam]
+  attack: 82
+  speed: 80
+- number: 4
+  name: Charmander
+  types: [Fire]
+  evolutions: [Charmeleon]
+  moves: [Scratch, Ember]
+  attack: 52
+  speed: 65
+- number: 5
+  name: Charmeleon
+  types: [Fire]
+  evolutions: [Charizard]
+  moves: [Flamethrower]
+  attack: 64
+  speed: 80
+- number: 6
+  name: Charizard
+  types: [Fire, Flying]
+  evolutions: []
+  moves: [Air Slash, Flamethrower]
+  attack: 84
+  speed: 100
+- number: 25
+  name: Pikachu
+  types: [Electric]
+  evolutions: [Raichu]
+  moves: [Thunder Shock, Quick Attack]
+  attack: 55
+  speed: 90
+- number: 26
+  name: Raichu
+  types: [Electric]
+  evolutions: []
+  moves: [Thunderbolt]
+  attack: 90
+  speed: 110
+- number: 133
+  name: Eevee
+  types: [Normal]
+  evolutions: [Vaporeon, Jolteon, Flareon]
+  moves: [Tackle, Quick Attack]
+  attack: 55
+  speed: 55
+- number: 134
+  name: Vaporeon
+  types: [Water]
+  evolutions: []
+  moves: [Water Gun]
+  attack: 65
+  speed: 65
+- number: 135
+  name: Jolteon
+  types: [Electric]
+  evolutions: []
+  moves: [Thunder Shock]
+  attack: 65
+  speed: 130
+- number: 136
+  name: Flareon
+  types: [Fire]
+  evolutions: []
+  moves: [Ember]
+  attack: 130
+  speed: null

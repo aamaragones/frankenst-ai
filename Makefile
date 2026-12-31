@@ -25,8 +25,21 @@ help: ## Show every target
 install: ## Sync the venv with the locked runtime dependencies
 	uv sync --frozen --no-default-groups
 
-install-dev: ## Sync the quality env: examples, databricks and dev groups
-	uv sync --frozen --group examples --group databricks --group dev
+install-dev: ## Sync local examples and dev tools without cloud providers
+	uv sync --frozen --group examples --group dev
+
+.PHONY: install-azure install-databricks test-azure test-databricks
+install-azure: ## Create an isolated Azure demo kernel
+	UV_PROJECT_ENVIRONMENT=.venv-azure uv sync --frozen --python 3.13 --group examples --group azure
+
+install-databricks: ## Unity Catalog requires the Python 3.12 connector
+	UV_PROJECT_ENVIRONMENT=.venv-databricks uv sync --frozen --python 3.12 --group examples --group databricks
+
+test-azure test-databricks: test-%:
+	uv pip check --python .venv-$*/bin/python
+	.venv-$*/bin/python -c "import $(if $(filter azure,$*),langchain_azure_ai.chat_models,databricks_langchain)"
+	.venv-$*/bin/python -m mypy
+	.venv-$*/bin/python -m pytest -q
 
 install-mcp: ## Sync the MCP env: examples, mcp (FastMCP 4) and dev groups
 	uv sync --frozen --group examples --group mcp --group dev
@@ -53,6 +66,24 @@ test: ## Run every test
 test-frankstate: ## Run only the published slice's tests
 	uv run --locked --no-default-groups --group test pytest -q $(FRANKSTATE_TESTS)
 
+.PHONY: spec-check
+spec-check: ## Validate SDK contracts with the OpenSpec CLI
+	openspec validate --all --strict
+
+.PHONY: compatibility
+compatibility: ## Test the installed package against dependency floors and latest compatible releases
+	@set -e; wheel_dir=$$(mktemp -d); \
+	trap 'rm -rf "$$wheel_dir"' EXIT; \
+	uv build --wheel --out-dir "$$wheel_dir"; \
+	for deps in \
+		'langgraph==1.3.0 langchain-core==1.6.0 pydantic==2.13.0 typing-extensions==4.14.1' \
+		'langgraph==1.3.0 langchain-core==1.9.0 pydantic==2.14.0' \
+		'langgraph<2 langchain-core<2 pydantic<3'; do \
+		echo "Testing $$deps"; \
+		uv run --no-project --isolated --python 3.13 --with "$$wheel_dir"/*.whl --with pytest --with "$${deps// /,}" \
+			python -m pytest -q -o pythonpath=. $(FRANKSTATE_TESTS); \
+	done
+
 test-mcp: ## Verify the MCP group, then run the whole suite without databricks
 	uv run python -c "import fastmcp, langchain.mcp"
 	uv run pytest -q
@@ -70,7 +101,9 @@ comment-ratio: ## Fail when '#' comment lines exceed COMMENT_RATIO_MAX of a file
 	uv run python .github/scripts/comment_ratio.py --max $(COMMENT_RATIO_MAX) --report-only src/frankstate src main.py .github/scripts
 
 yaml-check: ## Fail on any .yml file (house rule: .yaml)
-	@BAD=$$(find . -name '*.yml' -not -path './.venv/*' -not -path './node_modules/*' -not -path './.git/*'); \
+	@BAD=$$(find . \( -path './.venv' -o -path './.venv-azure' -o -path './.venv-databricks' \
+		-o -path './.venv-mcp' -o -path './.mypy_cache' -o -path './node_modules' -o -path './.git' \) \
+		-prune -o -name '*.yml' -print); \
 	test -z "$$BAD" || { echo "Use .yaml, not .yml:"; echo "$$BAD"; exit 1; }
 
 audit: ## pip-audit over the locked runtime dependencies (AUDIT_IGNORE lists accepted advisories)
@@ -105,7 +138,7 @@ release: ## Tag the merged commit and publish a GitHub Release (Actions only)
 workflows: ## Validate GitHub Actions
 	actionlint
 
-ci: yaml-check workflows release-test lint format-check type comment-ratio cov cov-frankstate audit build pre-commit ## Local quality and release checks
+ci: yaml-check workflows release-test lint format-check type comment-ratio cov cov-frankstate compatibility audit build pre-commit ## Local quality and release checks
 
 clean: ## Remove build, dist, cache and audit artifacts
 	rm -rf build dist .pytest_cache .ruff_cache .mypy_cache .coverage src/frankstate.egg-info $(AUDIT_REQUIREMENTS)

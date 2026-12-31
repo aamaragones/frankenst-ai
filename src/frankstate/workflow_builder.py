@@ -1,138 +1,82 @@
-"""WorkflowBuilder: assembles a LangGraph StateGraph from a GraphLayout."""
+"""Assemble a native LangGraph workflow from a layout."""
 
-import inspect
-import logging
 from typing import Any
 
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from frankstate.entity.edge import SequenceEdge
 from frankstate.entity.graph_layout import GraphLayout
 from frankstate.managers.edge_manager import EdgeManager
 from frankstate.managers.node_manager import NodeManager
 
 
-class WorkflowBuilder:
-    """Assemble a LangGraph `StateGraph` from a `GraphLayout` subclass.
+class WorkflowBuilder[State: Any, Context: Any, Input: Any, Output: Any]:
+    """Register a layout on a fresh StateGraph and expose its native compile method.
 
-    The builder mirrors LangGraph's own surface instead of wrapping it: constructor
-    `**kwargs` go verbatim to `StateGraph(state_schema, **kwargs)` and `compile(**kwargs)`
-    goes verbatim to `StateGraph.compile(**kwargs)`, so a checkpointer, `interrupt_before`
-    or `context_schema` are passed exactly where LangGraph asks for them. The public flow:
+    Construction builds the layout and mutates the supplied graph in place.
+    If registration fails, retry with a new graph. Compiling again reuses the
+    registered layout and its runtime dependencies.
 
-    1. Instantiate the builder with a layout and a state schema.
-    2. Call `compile(...)` with any `StateGraph.compile` option.
-    3. Invoke the returned compiled graph from notebooks, services or apps.
+    Example:
+        ```python
+        builder = WorkflowBuilder(layout=ReviewLayout, workflow=StateGraph(ReviewState))
+        graph = builder.compile(checkpointer=InMemorySaver())
+        ```
     """
-
-    logger: logging.Logger = logging.getLogger(__name__)
 
     def __init__(
         self,
-        config: type[GraphLayout],
-        state_schema: type[Any],
+        layout: type[GraphLayout],
+        workflow: StateGraph[State, Context, Input, Output],
+    ) -> None:
+        """Build the layout and register its nodes and edges immediately."""
+        if not isinstance(layout, type) or not issubclass(layout, GraphLayout):
+            raise TypeError(
+                "WorkflowBuilder expects `layout` to be a GraphLayout subclass"
+            )
+        self._workflow = workflow
+        self.layout = layout()
+        node_manager = NodeManager()
+        edge_manager = EdgeManager()
+        node_manager.add_nodes(self.layout.get_nodes())
+        edges = self.layout.get_edges()
+        for edge in edges:
+            if isinstance(edge, SequenceEdge):
+                node_manager.add_references(edge.nodes)
+        edge_manager.add_edges(edges)
+        actions = node_manager.configs_nodes()
+        connections = edge_manager.configs_edges()
+        branches = edge_manager.configs_conditional_edges()
+        for args, options in actions:
+            workflow.add_node(*args, **options)
+        for args, options in connections:
+            workflow.add_edge(*args, **options)
+        for args, options in branches:
+            workflow.add_conditional_edges(*args, **options)
+        self.compile = workflow.compile
+
+    @property
+    def workflow(self) -> StateGraph[State, Context, Input, Output]:
+        """Return the mutable graph bound to this builder's compile method."""
+        return self._workflow
+
+    @staticmethod
+    def to_mermaid(
+        compiled: CompiledStateGraph[State, Context, Input, Output],
+        *,
+        with_metadata: bool = False,
         **kwargs: Any,
-    ):
-        """Create a workflow builder for a graph layout.
-
-        Args:
-            config: Layout class inheriting from `GraphLayout`.
-            state_schema: LangGraph state schema used by `StateGraph`.
-            **kwargs: Forwarded verbatim to `StateGraph`, such as `context_schema`,
-                `input_schema` or `output_schema`. `StateGraph` swallows unknown
-                names for its deprecated aliases, so they are rejected here instead.
-        """
-        accepted = inspect.signature(StateGraph.__init__).parameters.keys() - {
-            "self",
-            "state_schema",
-            "kwargs",
-        }
-        if unsupported := kwargs.keys() - accepted:
-            raise TypeError(
-                f"Unsupported StateGraph option(s) {sorted(unsupported)}; "
-                f"supported: {sorted(accepted)}."
-            )
-        if not isinstance(config, type) or not issubclass(config, GraphLayout):
-            raise TypeError(
-                "WorkflowBuilder expects `config` to be a GraphLayout subclass"
-            )
-
-        self.workflow: StateGraph[Any, Any, Any, Any] = StateGraph(
-            state_schema, **kwargs
-        )
-        self.config: GraphLayout = config()
-        self.edge_manager: EdgeManager = EdgeManager()
-        self.node_manager: NodeManager = NodeManager()
-        self._workflow_configured: bool = False
-
-        self.logger.info(
-            "WorkflowBuilder initialized for GraphLayout %s",
-            config.__name__,
-        )
-
-    def compile(self, **kwargs: Any) -> CompiledStateGraph[Any, Any, Any, Any]:
-        """Assemble the layout once, then call `StateGraph.compile(**kwargs)` verbatim.
-
-        `checkpointer`, `interrupt_before`, `store`, `cache`, `name` and every other
-        compile option keep LangGraph's names; an unknown one raises LangGraph's own
-        `TypeError` at this call.
-        """
-        self._ensure_workflow_configured()
-        return self.workflow.compile(**kwargs)
-
-    def to_mermaid(self, with_metadata: bool = False) -> str:
-        """Return the compiled graph as Mermaid text.
-
-        This is the default, dependency-free representation: it relies only on
-        LangGraph/LangChain core, needs no network access and produces a
-        deterministic string suitable for documentation or diffs.
-
-        Node `metadata` declared through layout `kwargs` would otherwise be
-        inlined into every node label by the Mermaid renderer. By default that
-        metadata is cleared so the diagram shows only node names.
-
-        Args:
-            with_metadata: When `True`, keep node metadata in the rendered
-                labels. Defaults to `False` for a clean diagram showing only
-                node names.
-        """
-        graph = self.compile().get_graph()
+    ) -> str:
+        """Draw this compilation offline, forwarding kwargs to get_graph()."""
+        drawing = compiled.get_graph(**kwargs)
         if not with_metadata:
-            for node_id, node in list(graph.nodes.items()):
-                graph.nodes[node_id] = node._replace(metadata=None)
-        return graph.draw_mermaid()
-
-    def _ensure_workflow_configured(self) -> None:
-        """Configure the workflow once before any compile or visualization step."""
-        if not self._workflow_configured:
-            self._configure_workflow()
-
-    def _configure_workflow(self) -> None:
-        """Assemble the workflow from the nodes and edges discovered in the layout."""
-        self._configure_nodes()
-        for node_args, node_kwargs in self.node_manager.configs_nodes():
-            self.workflow.add_node(*node_args, **node_kwargs)
-
-        self._configure_edges()
-        for config in self.edge_manager.configs_edges():
-            self.workflow.add_edge(*config)
-        for (
-            node_source,
-            router,
-            path_map,
-        ) in self.edge_manager.configs_conditional_edges():
-            self.workflow.add_conditional_edges(
-                node_source,
-                router,
-                path_map=path_map,
-            )
-
-        self._workflow_configured = True
-
-    def _configure_nodes(self) -> None:
-        """Load node definitions from the layout into the node manager."""
-        self.node_manager.add_nodes(nodes=self.config.get_nodes())
-
-    def _configure_edges(self) -> None:
-        """Load edge definitions from the layout into the edge manager."""
-        self.edge_manager.add_edges(edges=self.config.get_edges())
+            for key, node in drawing.nodes.items():
+                metadata = node.metadata or {}
+                marker = (
+                    {"__interrupt": metadata["__interrupt"]}
+                    if "__interrupt" in metadata
+                    else None
+                )
+                drawing.nodes[key] = node._replace(metadata=marker)
+        return drawing.draw_mermaid()

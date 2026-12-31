@@ -174,6 +174,22 @@ class AzureSettings(SecretBackedSettings):
         return value.get_secret_value() if value is not None else None
 
 
+class PokeAPISettings(DomainSettings):
+    """Public API used only by explicitly enabled live tools."""
+
+    base_url: str = Field(
+        default="https://pokeapi.co/api/v2", validation_alias="POKEAPI_BASE_URL"
+    )
+
+
+class ResponsesSettings(DomainSettings):
+    """Logical graph target for Responses clients."""
+
+    target: str = Field(
+        default="pokedex_lookup", validation_alias="POKEDEX_TARGET", min_length=1
+    )
+
+
 class CoreSettings(BaseSettings):
     """Locates the YAML config files, which stay the runtime source of truth."""
 
@@ -189,6 +205,8 @@ class CoreSettings(BaseSettings):
     )
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
     azure: AzureSettings = Field(default_factory=AzureSettings)
+    responses: ResponsesSettings = Field(default_factory=ResponsesSettings)
+    pokeapi: PokeAPISettings = Field(default_factory=PokeAPISettings)
 
     @property
     def project_root_path(self) -> Path:

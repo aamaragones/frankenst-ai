@@ -130,6 +130,9 @@ celerybeat.pid
 # Environments
 .env
 .venv
+.venv-azure/
+.venv-databricks/
+.venv-mcp/
 env/
 venv/
 ENV/
@@ -182,3 +185,6 @@ artifacts/.docstore/
 
 # macOS
 .DS_Store
+
+# Local reports and generated outputs
+outputs/

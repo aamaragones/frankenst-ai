@@ -113,10 +113,10 @@ class AISearchMultiVectorDocumentIndexer(UnstructuredPDFIndexerBase):
     def upload_documents(
         self, documents: list[dict[str, Any]] | None = None
     ) -> list[IndexingResult]:
-        if documents:
-            return self.search_client.upload_documents(documents=documents)
-        else:
-            return self.search_client.upload_documents(documents=self.documents)
+        results: list[IndexingResult] = self.search_client.upload_documents(
+            documents=documents or self.documents
+        )
+        return results
 
     def delete_document_by_filename(
         self, filename: str, filter: str | None = None

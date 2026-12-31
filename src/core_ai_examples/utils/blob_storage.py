@@ -119,7 +119,7 @@ def load_text_from_blob(blob_path: str, container_name: str) -> str:
 
     try:
         download_stream = blob_client.download_blob()
-        content = download_stream.readall().decode("utf-8")
+        content: str = download_stream.readall().decode("utf-8")
         return content
 
     except ResourceNotFoundError as err:

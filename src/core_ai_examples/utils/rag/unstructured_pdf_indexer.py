@@ -5,7 +5,6 @@ import io
 import os
 from typing import Any, Literal
 
-from azure.core.exceptions import HttpResponseError
 from langchain_core.language_models import BaseLanguageModel
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
@@ -13,12 +12,21 @@ from langchain_core.runnables import Runnable, RunnableConfig
 from PIL import Image
 from tenacity import (
     retry,
-    retry_if_exception_type,
+    retry_if_exception,
     stop_after_attempt,
     wait_exponential,
 )
 
 Bucket = Literal["texts", "tables"]
+
+
+def _is_azure_http_error(error: BaseException) -> bool:
+    try:
+        from azure.core.exceptions import HttpResponseError
+    except ModuleNotFoundError:
+        return False
+    return isinstance(error, HttpResponseError)
+
 
 _TEXT_TABLE_PROMPT = """
 You are an assistant in charge of summarizing tables and text.
@@ -36,7 +44,10 @@ _IMAGE_PROMPT = [
     (
         "user",
         [
-            {"type": "text", "text": "Describe the image in detail."},
+            {
+                "type": "text",
+                "text": "Write a short search caption. Identify the subjects, setting, actions and visible details in at most 60 words.",
+            },
             {
                 "type": "image_url",
                 "image_url": {"url": "data:image/jpeg;base64,{image}"},
@@ -76,6 +87,50 @@ class UnstructuredPDFIndexerBase:
 
     def _format_table(self, chunk: Any) -> str:
         return str(chunk.metadata.text_as_html)
+
+    def extract_pdf_text_and_embedded_images(
+        self, min_image_size: tuple[int, int]
+    ) -> None:
+        """Partition digital text and preserve embedded frames without OCR or layout downloads."""
+        from pypdf import PdfReader
+        from unstructured.partition.pdf import partition_pdf
+
+        if self.file_path is None:
+            raise RuntimeError("Call load_pdf before splitting the document.")
+        chunks = partition_pdf(
+            filename=self.file_path,
+            strategy="fast",
+            chunking_strategy="basic",
+            max_characters=900,
+            languages=["eng"],
+        )
+        images: list[str] = []
+        for page in PdfReader(self.file_path).pages:
+            for frame in page.images:
+                image = frame.image
+                if (
+                    image is None
+                    or image.width < min_image_size[0]
+                    or image.height < min_image_size[1]
+                ):
+                    continue
+                buffer = io.BytesIO()
+                image.convert("RGB").save(buffer, "JPEG", quality=95)
+                images.append(base64.b64encode(buffer.getvalue()).decode("ascii"))
+        self.elements = {"texts": chunks, "tables": [], "images": images}
+
+    async def aprepare_passages_and_image_captions(self) -> None:
+        """Embed short passages verbatim and caption frames sequentially on local hardware."""
+        captions = await self._retry_abatch(
+            self._image_summary_chain(),
+            [{"image": frame} for frame in self.elements["images"]],
+            config={"max_concurrency": 1},
+        )
+        self.summaries = {
+            "texts": [chunk.text for chunk in self.elements["texts"]],
+            "tables": [],
+            "images": captions,
+        }
 
     def split_pdf(
         self, min_image_size: tuple[int, int] | None = None
@@ -143,7 +198,35 @@ class UnstructuredPDFIndexerBase:
     @retry(
         wait=wait_exponential(multiplier=1, min=4, max=60),
         stop=stop_after_attempt(5),
-        retry=retry_if_exception_type(HttpResponseError),
+        retry=retry_if_exception(_is_azure_http_error),
+        reraise=True,
+    )
+    async def _retry_abatch(
+        self,
+        chain: Runnable[Any, Any],
+        inputs: list[Any],
+        config: RunnableConfig | None = None,
+    ) -> list[Any]:
+        return await chain.abatch(inputs, config or RunnableConfig(max_concurrency=3))
+
+    async def asummarize_elements(self) -> None:
+        """Bound each batch and publish summaries only after all three succeed."""
+        chain = self._text_table_summary_chain()
+        self.summaries = {
+            "texts": await self._retry_abatch(chain, self.elements["texts"]),
+            "tables": await self._retry_abatch(
+                chain, [self._format_table(t) for t in self.elements["tables"]]
+            ),
+            "images": await self._retry_abatch(
+                self._image_summary_chain(),
+                [{"image": frame} for frame in self.elements["images"]],
+            ),
+        }
+
+    @retry(
+        wait=wait_exponential(multiplier=1, min=4, max=60),
+        stop=stop_after_attempt(5),
+        retry=retry_if_exception(_is_azure_http_error),
         reraise=True,
     )
     def _retry_batch(

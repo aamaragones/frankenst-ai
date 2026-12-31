@@ -12,8 +12,6 @@ from core_ai_examples.utils.common import (
 )
 from frankstate.entity.runnable_builder import PromptMixin, RunnableBuilder
 
-from .history_template import history_template
-
 _FRAGMENTS = ("context", "instructions", "input", "output_format", "restrictions")
 
 
@@ -40,7 +38,6 @@ class OakLangAgent(PromptMixin, RunnableBuilder):
         return ChatPromptTemplate.from_messages(
             [
                 ("system", system_prompt),
-                history_template[0],
                 MessagesPlaceholder(variable_name="messages"),
             ]
         )

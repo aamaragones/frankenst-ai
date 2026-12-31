@@ -41,6 +41,8 @@ jobs:
 
   frankstate:
     timeout-minutes: 20
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
     name: frankstate (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
@@ -56,6 +58,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache-suffix: frankstate-${{ matrix.python-version }}
       - run: make cov-frankstate
+      - run: make compatibility
+        if: matrix.python-version == '3.13'
 
   quality:
     timeout-minutes: 40
@@ -67,12 +71,34 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-python
         with:
+          python-version: "3.13"
           cache-suffix: quality
       - run: make install-dev
       - run: make yaml-check lint format-check type comment-ratio
       - run: make cov
       - run: make build
       - run: make pre-commit
+
+  cloud:
+    name: Cloud examples (${{ matrix.provider }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        include:
+          - provider: azure
+            python: "3.13"
+          - provider: databricks
+            python: "3.12"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-python
+        with:
+          python-version: ${{ matrix.python }}
+          cache-suffix: ${{ matrix.provider }}
+      - run: make install-${{ matrix.provider }} test-${{ matrix.provider }}
 
   mcp:
     timeout-minutes: 40
@@ -84,6 +110,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-python
         with:
+          python-version: "3.13"
           cache-suffix: mcp
       - run: make install-mcp
       - run: make type
@@ -116,7 +143,7 @@ jobs:
 
   gate:
     name: CI required
-    needs: [automation, frankstate, quality, mcp, security]
+    needs: [automation, frankstate, quality, cloud, mcp, security]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -1,0 +1,17 @@
+schema: spec-driven
+context: |
+  Scope: the frankstate SDK. Start with README-pypi.md and README.md.
+  Check docs/architecture.md, AGENTS.md, src/frankstate, SDK tests and doubles.
+  Follow docs/ways-of-working.md and docs/release.md for delivery.
+  Keep execution in LangGraph and composition in LangChain. Preserve native
+  actions, signatures and options. Keep handlers reusable across layouts.
+rules:
+  proposal:
+    - Identify affected contracts and breaking changes.
+  design:
+    - Explain why existing SDK or native primitives are insufficient.
+  specs:
+    - Write concise English requirements with observable WHEN and THEN outcomes.
+    - Cover relevant failures and compare with native registration where applicable.
+  tasks:
+    - Link scenarios to tests and update consumer documentation.

@@ -1,7 +1,7 @@
 minimum_pre_commit_version: "4.0.0"
 
 default_language_version:
-  python: python3.12
+  python: python3.13
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
