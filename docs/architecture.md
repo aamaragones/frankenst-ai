@@ -5,7 +5,7 @@ description: Repository layers and the dependency rule, the frankstate assembly 
 tags: [architecture, frankstate, langgraph, layers, contracts]
 generated:
     by: OpenCode/gpt-6.3-astra
-    at: "2026-12-28T20:38:41Z"
+    at: "2026-12-31T09:26:07Z"
 ---
 
 # Architecture
